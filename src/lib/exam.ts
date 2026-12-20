@@ -1,3 +1,5 @@
+import type { TFunction } from '@/i18n';
+
 // The official theory exam: 20 questions, at most two mistakes. Every score
 // in the app (tickets, practice results, topic tests, weak spots) is judged
 // against this one bar. The server grades mock exams with the same number
@@ -6,7 +8,10 @@ export const EXAM_QUESTION_COUNT = 20;
 export const EXAM_PASS_COUNT = 18;
 export const EXAM_PASS_RATIO = EXAM_PASS_COUNT / EXAM_QUESTION_COUNT;
 export const EXAM_PASS_PERCENT = Math.round(EXAM_PASS_RATIO * 100);
-export const EXAM_PASS_RULE = `${EXAM_QUESTION_COUNT} tadan kamida ${EXAM_PASS_COUNT} ta to'g'ri`;
+// "20 tadan kamida 18 ta to'g'ri", in the learner's language.
+export function examPassRule(t: TFunction): string {
+  return t('exam.passRule', { total: EXAM_QUESTION_COUNT, pass: EXAM_PASS_COUNT });
+}
 
 // Green at the pass bar, amber from 60%, red below.
 export function scoreTone(ratio: number): 'success' | 'warning' | 'danger' {

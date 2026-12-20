@@ -1,42 +1,50 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/services/api';
+import { useT, type Lang } from '@/i18n';
+import { signGroupTitle } from '@/data/categories';
 import type { RoadSignGroup } from '@/types';
 
-// Signs change only when the reference is re-imported: one load per visit,
-// shared by the sign reference, the sign drill and home.
-let cache: RoadSignGroup[] | null = null;
-let inflight: Promise<RoadSignGroup[]> | null = null;
+// Signs change only when the reference is re-imported: one load per visit and
+// language, shared by the sign reference, the sign drill and home.
+const cache = new Map<Lang, RoadSignGroup[]>();
+const inflight = new Map<Lang, Promise<RoadSignGroup[]>>();
 
-function loadSigns(): Promise<RoadSignGroup[]> {
-  if (cache) return Promise.resolve(cache);
-  if (!inflight) {
-    inflight = api
+function loadSigns(lang: Lang): Promise<RoadSignGroup[]> {
+  const cached = cache.get(lang);
+  if (cached) return Promise.resolve(cached);
+  let p = inflight.get(lang);
+  if (!p) {
+    p = api
       .getRoadSigns()
       .then((g) => {
-        cache = g;
+        cache.set(lang, g);
         return g;
       })
       .finally(() => {
-        inflight = null;
+        inflight.delete(lang);
       });
+    inflight.set(lang, p);
   }
-  return inflight;
+  return p;
 }
 
 export function useRoadSigns(): { groups: RoadSignGroup[] | null; error: boolean; retry: () => void } {
-  const [groups, setGroups] = useState<RoadSignGroup[] | null>(cache);
+  const { lang } = useT();
+  const [loaded, setLoaded] = useState<{ lang: Lang; groups: RoadSignGroup[] } | null>(() => {
+    const g = cache.get(lang);
+    return g ? { lang, groups: g } : null;
+  });
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (cache) return;
     let cancelled = false;
-    loadSigns()
+    loadSigns(lang)
       .then((g) => {
         if (!cancelled) {
-          setGroups(g);
+          setLoaded({ lang, groups: g });
           setError(false);
         }
       })
@@ -46,7 +54,14 @@ export function useRoadSigns(): { groups: RoadSignGroup[] | null; error: boolean
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [lang, attempt]);
+
+  // Sign names come in the asked language; group names only in Uzbek, so
+  // ours stand in for them in Russian.
+  const groups = useMemo(() => {
+    if (!loaded || loaded.lang !== lang) return null;
+    return loaded.groups.map((g) => ({ ...g, title: signGroupTitle(g.key, g.title, lang) }));
+  }, [loaded, lang]);
 
   return { groups, error, retry: () => setAttempt((a) => a + 1) };
 }

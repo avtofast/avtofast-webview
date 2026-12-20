@@ -10,6 +10,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Card, Notice, ProgressBar, SearchField, Skeleton } from '@/components/ui/Surface';
 import type { RoadSign } from '@/types';
+import { useT } from '@/i18n';
 
 interface Located {
   sign: RoadSign;
@@ -24,6 +25,7 @@ export function SignsView() {
   const { startPractice, startSignDrill } = useApp();
   const { groups, error, retry } = useRoadSigns();
   const stats = useSignDrillStats();
+  const { t } = useT();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string>('all');
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -49,8 +51,8 @@ export function SignsView() {
 
   if (error) {
     return (
-      <Notice action="Qayta urinish" onAction={retry}>
-        Belgilarni yuklab bo&apos;lmadi.
+      <Notice action={t('common.retry')} onAction={retry}>
+        {t('signs.loadError')}
       </Notice>
     );
   }
@@ -76,22 +78,22 @@ export function SignsView() {
             <Brain className="w-[22px] h-[22px]" />
           </span>
           <div className="flex-1 min-w-0">
-            <h3 className="type-title text-ink">Belgilarni yodlash</h3>
+            <h3 className="type-title text-ink">{t('signs.drill')}</h3>
             <p className="type-caption text-muted mt-0.5">
               {stats
                 ? stats.due > 0
-                  ? `${stats.due} ta belgi takrorlashni kutmoqda`
+                  ? t('signs.due', { n: stats.due })
                   : stats.learned > 0
-                    ? `${stats.learned} / ${stats.total} belgi mustahkam o'rganildi`
-                    : 'Rasmga qarab nomini toping — kuniga 10 tadan'
-                : 'Yuklanmoqda…'}
+                    ? t('signs.learned', { learned: stats.learned, total: stats.total })
+                    : t('signs.drillHint')
+                : t('common.loading')}
             </p>
             {stats && stats.learned > 0 && <ProgressBar value={(stats.learned / stats.total) * 100} tone="success" size="sm" className="mt-2 max-w-xs" />}
           </div>
         </div>
         <Button onClick={() => startSignDrill(group === 'all' ? undefined : group)}>
-          {stats?.due ? 'Takrorlash' : 'Boshlash'}
-          {group !== 'all' ? ' · shu guruh' : ''}
+          {stats?.due ? t('signs.review') : t('signs.begin')}
+          {group !== 'all' ? t('signs.thisGroup') : ''}
         </Button>
       </Card>
 
@@ -102,19 +104,19 @@ export function SignsView() {
             setQuery(v);
             setOpenIndex(null);
           }}
-          placeholder="Raqam yoki nomi: 2.4, to'xtash…"
+          placeholder={t('signs.search')}
         />
       </div>
 
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-        <Chip active={group === 'all'} onClick={() => setGroup('all')} label="Barchasi" count={total} />
+        <Chip active={group === 'all'} onClick={() => setGroup('all')} label={t('common.all')} count={total} />
         {groups.map((g) => (
           <Chip key={g.key} active={group === g.key} onClick={() => setGroup(g.key)} label={g.title} count={g.signs.length} />
         ))}
       </div>
 
       {visible.length === 0 ? (
-        <p className="type-body text-muted py-6 text-center">Bunday belgi topilmadi.</p>
+        <p className="type-body text-muted py-6 text-center">{t('signs.notFound')}</p>
       ) : (
         <div className="flex flex-col gap-6">
           {sections.map((section) => (
@@ -123,7 +125,7 @@ export function SignsView() {
                   long "Barchasi" list always says which group is on screen. */}
               <h3 className="sticky top-14 sm:top-16 z-10 -mx-4 px-5 sm:mx-0 sm:px-1 py-2 frost flex items-baseline justify-between gap-2">
                 <span className="type-h2 text-ink">{section.title}</span>
-                <span className="type-caption text-muted tnum">{section.items.length} ta</span>
+                <span className="type-caption text-muted tnum">{t('unit.signs', { n: section.items.length })}</span>
               </h3>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
                 {section.items.map(({ sign, index: i }) => (
@@ -142,7 +144,7 @@ export function SignsView() {
                     {sign.questionCount > 0 && (
                       <span
                         className="absolute top-1.5 right-1.5 min-w-5 h-5 px-1 rounded-full bg-ink text-canvas text-[10px] font-semibold tnum flex items-center justify-center"
-                        title={`${sign.questionCount} ta savol`}
+                        title={t('unit.qTa', { n: sign.questionCount })}
                       >
                         {sign.questionCount}
                       </span>
@@ -202,6 +204,7 @@ interface SignSheetProps {
 // dialog on wide screens; arrows (and ← →) walk through the signs in view.
 function SignSheet({ located, position, onClose, onPrev, onNext, onPractice }: SignSheetProps) {
   const { sign, groupTitle } = located;
+  const { t } = useT();
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -220,10 +223,10 @@ function SignSheet({ located, position, onClose, onPrev, onNext, onPractice }: S
       title={<span className="type-caption text-muted tnum">{position}</span>}
       headerExtra={
         <div className="flex items-center gap-1">
-          <IconButton label="Oldingi belgi" onClick={onPrev} disabled={!onPrev}>
+          <IconButton label={t('signs.prev')} onClick={onPrev} disabled={!onPrev}>
             <ChevronLeft className="w-5 h-5" />
           </IconButton>
-          <IconButton label="Keyingi belgi" onClick={onNext} disabled={!onNext}>
+          <IconButton label={t('signs.next')} onClick={onNext} disabled={!onNext}>
             <ChevronRight className="w-5 h-5" />
           </IconButton>
         </div>
@@ -231,10 +234,10 @@ function SignSheet({ located, position, onClose, onPrev, onNext, onPractice }: S
       footer={
         sign.questionCount > 0 ? (
           <Button block icon={<ListChecks className="w-[18px] h-[18px]" />} onClick={onPractice}>
-            Shu belgi bo&apos;yicha {sign.questionCount} ta savol
+            {t('signs.practice', { n: sign.questionCount })}
           </Button>
         ) : (
-          <p className="h-[52px] flex items-center justify-center type-caption text-muted">Savollar bazasida bu belgiga alohida savol yo&apos;q</p>
+          <p className="h-[52px] flex items-center justify-center type-caption text-muted text-center">{t('signs.noQuestions')}</p>
         )
       }
     >
@@ -255,7 +258,7 @@ function SignSheet({ located, position, onClose, onPrev, onNext, onPractice }: S
           <div className="p-4 rounded-card bg-surface shadow-card">
             <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
               <BookOpenText className="w-3.5 h-3.5" />
-              Rasmiy ta&apos;rif · YHQ 1-ilova
+              {t('common.signOfficial')}
             </div>
             <div className="flex flex-col gap-2">
               {sign.description.map((p, i) => (
@@ -266,7 +269,7 @@ function SignSheet({ located, position, onClose, onPrev, onNext, onPractice }: S
             </div>
           </div>
         ) : (
-          <p className="type-body text-muted">Bu belgi uchun Qoidalarda alohida ta&apos;rif topilmadi.</p>
+          <p className="type-body text-muted">{t('signs.noDescription')}</p>
         )}
       </div>
     </BottomSheet>

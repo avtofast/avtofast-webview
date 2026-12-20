@@ -112,6 +112,9 @@ export type PracticeRequest =
   | { kind: 'random'; category?: string }
   | { kind: 'ticket'; ticketNumber: number }
   | { kind: 'sign'; code: string; title: string }
+  // "Bugungi dars": due reviews, the weakest topics, and a mix — chosen by
+  // the server's learning engine.
+  | { kind: 'lesson' }
   | { kind: 'retry'; questions: Question[] };
 
 export interface PracticeSession {
@@ -208,4 +211,46 @@ export interface ChatMessage {
   // An AI bubble standing in for a request that failed; retrying resends
   // the user message it answers.
   failed?: boolean;
+}
+
+// The learning engine's view of a learner (GET /me/learning). Mastery is the
+// estimated chance (0..1) of answering a question of the group or topic right.
+export type MasteryLevel = 'unknown' | 'weak' | 'fair' | 'strong';
+
+export interface GroupMastery {
+  key: string;
+  title: string;
+  answered: number;
+  correct: number;
+  mastery: number;
+  weight: number;
+  level: MasteryLevel;
+}
+
+export interface TopicMastery {
+  category: string;
+  group: string;
+  title: string;
+  answered: number;
+  correct: number;
+  mastery: number;
+}
+
+export interface DiagnosticSummary {
+  sessionId: string;
+  completedAt: string;
+  correct: number;
+  total: number;
+  groups: GroupMastery[];
+  passProbability: number;
+  level: 'beginner' | 'intermediate' | 'advanced';
+}
+
+export interface LearningProfile {
+  groups: GroupMastery[];
+  topics: TopicMastery[];
+  // Null until there is enough evidence (a placement test or enough answers).
+  passProbability: number | null;
+  focus: TopicMastery[];
+  diagnostic: DiagnosticSummary | null;
 }

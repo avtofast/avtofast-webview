@@ -4,22 +4,24 @@ import React from 'react';
 import { Home, BookOpen, Bot, FileCheck, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { TabType } from '@/types';
+import { useT, type MessageKey } from '@/i18n';
 
-export const NAV_ITEMS: { id: TabType; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
-  { id: 'home', label: 'Asosiy', icon: Home },
-  { id: 'topics', label: "O'rganish", icon: BookOpen },
-  { id: 'ai', label: 'AI Ustoz', icon: Bot },
-  { id: 'exam', label: 'Imtihon', icon: FileCheck },
-  { id: 'profile', label: 'Profil', icon: User },
+export const NAV_ITEMS: { id: TabType; label: MessageKey; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+  { id: 'home', label: 'nav.home', icon: Home },
+  { id: 'topics', label: 'nav.study', icon: BookOpen },
+  { id: 'ai', label: 'nav.ai', icon: Bot },
+  { id: 'exam', label: 'nav.exam', icon: FileCheck },
+  { id: 'profile', label: 'nav.profile', icon: User },
 ];
 
 // Frosted tab bar (Apple). The active tab gets a soft pill behind its icon
 // (Material 3) and the brand colour — the only blue in the bar.
 export function BottomNavigation() {
   const { activeTab, setActiveTab } = useApp();
+  const { t } = useT();
 
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 frost border-t border-line safe-bottom" aria-label="Asosiy menyu">
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 frost border-t border-line safe-bottom" aria-label={t('nav.aria')}>
       <div className="flex items-stretch justify-around h-[60px] px-1">
         {NAV_ITEMS.map((item) => {
           const active = activeTab === item.id;
@@ -42,7 +44,11 @@ export function BottomNavigation() {
                 <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.3 : 1.8} />
                 {item.id === 'ai' && <span className="absolute top-0.5 right-3 w-1.5 h-1.5 rounded-full bg-warning" aria-hidden />}
               </span>
-              <span className={`text-[11px] leading-4 tracking-[-0.1px] ${active ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
+              <span
+                className={`max-w-full px-0.5 truncate text-[11px] leading-4 tracking-[-0.1px] ${active ? 'font-semibold' : 'font-medium'}`}
+              >
+                {t(item.label)}
+              </span>
             </button>
           );
         })}

@@ -45,7 +45,9 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Check if Telegram WebApp is present
-    if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp) {
+    // telegram-web-app.js defines Telegram.WebApp in every browser; only
+    // signed initData means the page is really open inside Telegram.
+    if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp?.initData) {
       const tg = (window as any).Telegram.WebApp;
       setIsTelegram(true);
       tg.ready();

@@ -17,6 +17,7 @@ import { Page } from '@/components/common/DeviceWrapper';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, BigStat, Card, IconTile, ListGroup, Notice, PageHeader, ProgressBar, Row, SectionHeader } from '@/components/ui/Surface';
 import type { ExamRules, MockExamResult, MockExamSession, Question } from '@/types';
+import { useT, type Lang, type TFunction } from '@/i18n';
 
 type Phase = 'intro' | 'loading' | 'running' | 'submitting' | 'result';
 
@@ -29,11 +30,12 @@ function formatClock(totalSeconds: number) {
 export function MockExamScreen() {
   const { refresh, setActiveTab, dashboard } = useApp();
   const { haptic } = useTelegram();
+  const { t, lang } = useT();
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [exam, setExam] = useState<MockExamSession | null>(null);
   const [result, setResult] = useState<MockExamResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'start' | 'submit' | null>(null);
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -69,7 +71,7 @@ export function MockExamScreen() {
       setPhase('running');
     } catch (err) {
       console.warn('exam: create failed', err);
-      setError("Imtihonni boshlab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      setError('start');
       setPhase('intro');
     }
   };
@@ -99,7 +101,7 @@ export function MockExamScreen() {
     } catch (err) {
       console.warn('exam: submit failed', err);
       submitting.current = false;
-      setError("Natijani yuborib bo'lmadi. Qayta urinib ko'ring.");
+      setError('submit');
       setPhase('running');
     }
   }, [exam, haptic, refresh]);
@@ -152,31 +154,34 @@ export function MockExamScreen() {
     const mocks = dashboard?.completedMockExams ?? 0;
     return (
       <Page width="max-w-2xl">
-        <PageHeader title="Imtihon" subtitle="Haqiqiy nazariy imtihon sharoitida o'zingizni sinab ko'ring." />
+        <PageHeader title={t('exam.title')} subtitle={t('exam.subtitle')} />
 
         <Card float className="flex flex-col gap-6 !p-5 sm:!p-6">
           <div className="grid grid-cols-3 divide-x divide-line">
-            <ExamFact value={rules ? String(rules.questionCount) : '—'} label="savol" />
-            <ExamFact value={rules ? String(Math.round(rules.durationSeconds / 60)) : '—'} label="daqiqa" />
-            <ExamFact value={rules ? String(rules.passCorrectCount) : '—'} label="o'tish bali" />
+            <ExamFact value={rules ? String(rules.questionCount) : '—'} label={t('exam.factQuestions', { n: rules?.questionCount ?? 0 })} />
+            <ExamFact
+              value={rules ? String(Math.round(rules.durationSeconds / 60)) : '—'}
+              label={t('exam.factMinutes', { n: rules ? Math.round(rules.durationSeconds / 60) : 0 })}
+            />
+            <ExamFact value={rules ? String(rules.passCorrectCount) : '—'} label={t('exam.factPass')} />
           </div>
           <ul className="flex flex-col gap-3">
-            <ExamRule icon={Shuffle}>Savollar barcha mavzulardan tasodifiy tanlanadi</ExamRule>
-            <ExamRule icon={Clock}>Vaqt tugaganda imtihon o&apos;zi topshiriladi</ExamRule>
-            <ExamRule icon={EyeOff}>To&apos;g&apos;ri javoblar faqat topshirgandan keyin ochiladi</ExamRule>
+            <ExamRule icon={Shuffle}>{t('exam.rule1')}</ExamRule>
+            <ExamRule icon={Clock}>{t('exam.rule2')}</ExamRule>
+            <ExamRule icon={EyeOff}>{t('exam.rule3')}</ExamRule>
           </ul>
           <Button block loading={phase === 'loading'} icon={<Play className="w-[18px] h-[18px] fill-current" />} onClick={start}>
-            Imtihonni boshlash
+            {t('exam.start')}
           </Button>
         </Card>
 
-        {error && <Notice>{error}</Notice>}
+        {error && <Notice>{error === 'submit' ? t('exam.submitError') : t('exam.startError')}</Notice>}
 
         <ListGroup>
           <Row
             leading={<IconTile icon={Trophy} color="#16A34A" />}
-            title="Tayyorlik sinovlari"
-            subtitle={mocks >= 3 ? "Uch marta sinovdan o'tdingiz — haqiqiy imtihonga tayyorsiz" : "Ketma-ket 3 ta sinov imtihonga tayyorligingizni ko'rsatadi"}
+            title={t('exam.mocksTitle')}
+            subtitle={mocks >= 3 ? t('exam.mocksDone') : t('exam.mocksHint')}
             trailing={
               <span className="type-title text-ink tnum shrink-0">
                 {Math.min(mocks, 3)}
@@ -219,14 +224,14 @@ export function MockExamScreen() {
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
           <div className="flex items-center gap-2 h-14">
-            <IconButton label="Chiqish" onClick={() => (isResult ? setPhase('intro') : setConfirm('exit'))} className="-ml-2">
+            <IconButton label={t('common.exit')} onClick={() => (isResult ? setPhase('intro') : setConfirm('exit'))} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
-              <div className="type-title text-ink">{isResult ? 'Imtihon natijasi' : 'Imtihon'}</div>
+              <div className="type-title text-ink truncate">{isResult ? t('exam.resultTitle') : t('exam.title')}</div>
               <div className="type-caption text-muted truncate tnum">
-                Savol {current + 1} / {total}
-                {phase === 'running' ? ` · ${answeredCount} ta javob` : ''}
+                {t('exam.progress', { current: current + 1, total })}
+                {phase === 'running' ? t('exam.answered', { n: answeredCount }) : ''}
               </div>
             </div>
             {isResult ? (
@@ -239,7 +244,7 @@ export function MockExamScreen() {
                   criticalTime ? 'bg-danger text-white animate-pulse' : lowTime ? 'bg-warning-tint text-warning-text' : 'bg-surface-2 text-ink'
                 }`}
                 role="timer"
-                aria-label="Qolgan vaqt"
+                aria-label={t('exam.timeLeft')}
               >
                 <Clock className="w-4 h-4" />
                 {formatClock(secondsLeft)}
@@ -256,12 +261,12 @@ export function MockExamScreen() {
           {phase === 'submitting' ? (
             <div className="mt-20 flex flex-col items-center gap-3 text-muted">
               <LoaderCircle className="w-8 h-8 animate-spin text-brand" />
-              <span className="type-body">Javoblar tekshirilmoqda…</span>
+              <span className="type-body">{t('exam.checking')}</span>
             </div>
           ) : (
             question && (
               <>
-                {isResult && current === 0 && <ResultBanner result={result} questions={questions} onRetry={start} />}
+                {isResult && current === 0 && <ResultBanner t={t} lang={lang} result={result} questions={questions} onRetry={start} />}
 
                 <div key={question.id} className="animate-rise-in">
                   <QuestionLayout
@@ -273,7 +278,7 @@ export function MockExamScreen() {
                   >
                     <div>
                       <div className="type-label text-muted mb-2 tnum">
-                        Savol {current + 1} · {categoryMeta(question.category).title}
+                        {t('common.questionN', { n: current + 1 })} · {categoryMeta(question.category, lang).title}
                       </div>
                       <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
                     </div>
@@ -306,7 +311,7 @@ export function MockExamScreen() {
                       />
                     )}
 
-                    {error && phase === 'running' && <Notice>{error}</Notice>}
+                    {error && phase === 'running' && <Notice>{t('exam.submitError')}</Notice>}
                   </QuestionLayout>
                 </div>
               </>
@@ -318,13 +323,13 @@ export function MockExamScreen() {
       {phase !== 'submitting' && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
-            <IconButton label="Oldingi savol" tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
+            <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
             </IconButton>
             <div className="hidden lg:block flex-1" />
             {!isResult && current < total - 1 && (
               <Button variant="secondary" onClick={() => setConfirm('submit')}>
-                Topshirish
+                {t('exam.submit')}
               </Button>
             )}
             {!isResult && current === total - 1 ? (
@@ -334,7 +339,7 @@ export function MockExamScreen() {
                 icon={<FileCheck className="w-5 h-5" />}
                 onClick={() => (answeredCount < total ? setConfirm('submit') : submit())}
               >
-                Imtihonni topshirish
+                {t('exam.submitExam')}
               </Button>
             ) : (
               <Button
@@ -343,7 +348,7 @@ export function MockExamScreen() {
                 trailing={<ArrowRight className="w-5 h-5" />}
                 onClick={() => (current < total - 1 ? goTo(current + 1) : setActiveTab('home'))}
               >
-                {current < total - 1 ? 'Keyingi savol' : 'Bosh sahifaga'}
+                {current < total - 1 ? t('common.nextQuestion') : t('common.toHome')}
               </Button>
             )}
           </div>
@@ -353,12 +358,12 @@ export function MockExamScreen() {
       <BottomSheet
         isOpen={confirm !== null}
         onClose={() => setConfirm(null)}
-        title={confirm === 'exit' ? 'Imtihondan chiqasizmi?' : 'Imtihonni topshirasizmi?'}
+        title={confirm === 'exit' ? t('exam.confirmExit') : t('exam.confirmSubmit')}
         z="z-[70]"
         footer={
           <div className="flex gap-3">
             <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
-              Davom etish
+              {t('common.continue')}
             </Button>
             <Button
               variant={confirm === 'exit' ? 'danger' : 'success'}
@@ -373,17 +378,17 @@ export function MockExamScreen() {
                 }
               }}
             >
-              {confirm === 'exit' ? 'Chiqish' : 'Topshirish'}
+              {confirm === 'exit' ? t('common.exit') : t('exam.submit')}
             </Button>
           </div>
         }
       >
         <p className="type-body text-body">
           {confirm === 'exit'
-            ? 'Chiqsangiz, bu urinish natijasiz qoladi.'
+            ? t('exam.exitText')
             : answeredCount < total
-              ? `${total - answeredCount} ta savolga javob berilmagan — ular xato hisoblanadi.`
-              : 'Barcha savollarga javob berdingiz.'}
+              ? t('exam.unansweredText', { n: total - answeredCount })
+              : t('exam.allAnswered')}
         </p>
       </BottomSheet>
     </div>
@@ -410,7 +415,19 @@ function ExamRule({ icon: Icon, children }: { icon: React.ComponentType<{ classN
   );
 }
 
-function ResultBanner({ result, questions, onRetry }: { result: MockExamResult; questions: Question[]; onRetry: () => void }) {
+function ResultBanner({
+  t,
+  lang,
+  result,
+  questions,
+  onRetry,
+}: {
+  t: TFunction;
+  lang: Lang;
+  result: MockExamResult;
+  questions: Question[];
+  onRetry: () => void;
+}) {
   const wrong = result.review.filter((r) => !r.isCorrect).length;
   const category = new Map(questions.map((q) => [q.id, q.category]));
 
@@ -431,14 +448,14 @@ function ResultBanner({ result, questions, onRetry }: { result: MockExamResult; 
       <Card float className="flex flex-col gap-5 !p-5 sm:!p-6">
         <div className="flex items-start justify-between gap-4">
           <BigStat
-            label="Natija"
+            label={t('common.result')}
             value={
               <>
                 {result.correctCount}
                 <span className="text-[30px] text-muted tracking-[-0.02em]">/{result.questionCount}</span>
               </>
             }
-            caption={`O'tish uchun kamida ${result.passCorrectCount} ta to'g'ri javob kerak`}
+            caption={t('exam.passNeed', { n: result.passCorrectCount })}
           />
           <span
             className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 ${
@@ -449,27 +466,27 @@ function ResultBanner({ result, questions, onRetry }: { result: MockExamResult; 
           </span>
         </div>
         <div>
-          <Badge tone={result.passed ? 'success' : 'danger'}>{result.passed ? "O'tdingiz" : "O'tmadingiz"}</Badge>
-          <h2 className="type-h1 text-ink mt-2.5">{result.passed ? "Tabriklaymiz, imtihondan o'tdingiz!" : `${wrong} ta xato — chegaradan oshdi`}</h2>
-          <p className="type-body text-muted mt-1">Savol raqamlarini bosib, har bir javobning rasmiy izohini ko&apos;ring.</p>
+          <Badge tone={result.passed ? 'success' : 'danger'}>{result.passed ? t('exam.passed') : t('exam.failed')}</Badge>
+          <h2 className="type-h1 text-ink mt-2.5">{result.passed ? t('exam.passedTitle') : t('exam.failedTitle', { n: wrong })}</h2>
+          <p className="type-body text-muted mt-1">{t('exam.reviewHint')}</p>
         </div>
         <Button variant="secondary" block icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
-          Yangi imtihon
+          {t('exam.newExam')}
         </Button>
       </Card>
 
       {weak.length > 0 && (
         <section>
-          <SectionHeader title="Xatolar qaysi mavzularda" />
+          <SectionHeader title={t('exam.weakTopics')} />
           <ListGroup>
             {weak.slice(0, 5).map(([c, r]) => {
-              const meta = categoryMeta(c);
+              const meta = categoryMeta(c, lang);
               return (
                 <Row
                   key={c}
                   leading={<IconTile icon={meta.icon} color={meta.color} size={36} />}
                   title={<span className="block truncate">{meta.title}</span>}
-                  subtitle={`${r.total - r.correct} ta xato`}
+                  subtitle={t('unit.mistakes', { n: r.total - r.correct })}
                   trailing={
                     <span className="type-caption font-semibold text-body tnum shrink-0">
                       {r.correct}/{r.total}

@@ -13,9 +13,21 @@ import { MockExamScreen } from '@/components/screens/MockExamScreen';
 import { ProfileScreen } from '@/components/screens/ProfileScreen';
 import { PracticeScreen } from '@/components/screens/PracticeScreen';
 import { SignDrillScreen } from '@/components/screens/SignDrillScreen';
+import { DiagnosticScreen } from '@/components/screens/DiagnosticScreen';
+import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
 
 export default function Page() {
-  const { activeTab, practiceRequest, signDrill } = useApp();
+  const { activeTab, practiceRequest, signDrill, diagnosticOpen, needsLogin } = useApp();
+
+  // A browser visitor without a session goes through onboarding first:
+  // language, goal, then Telegram sign-in (or a look around as a guest).
+  if (needsLogin) {
+    return (
+      <DeviceWrapper>
+        <OnboardingScreen />
+      </DeviceWrapper>
+    );
+  }
 
   return (
     <DeviceWrapper>
@@ -37,7 +49,9 @@ export default function Page() {
 
       {signDrill && !practiceRequest && <SignDrillScreen />}
 
-      {!practiceRequest && !signDrill && <BottomNavigation />}
+      {diagnosticOpen && !practiceRequest && <DiagnosticScreen />}
+
+      {!practiceRequest && !signDrill && !diagnosticOpen && <BottomNavigation />}
     </DeviceWrapper>
   );
 }

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Film, Image as ImageIcon, X, ZoomIn } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { resolveMediaUrl } from '@/services/api';
+import { useT } from '@/i18n';
 
 interface QuestionMediaViewerProps {
   imageUrl?: string;
@@ -22,6 +23,7 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
 
   const [tab, setTab] = useState<'image' | 'video'>(image ? 'image' : 'video');
   const [zoomed, setZoomed] = useState(false);
+  const { t } = useT();
   const [imageFailed, setImageFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -52,7 +54,7 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            Rasm
+            {t('media.image')}
           </button>
           <button
             type="button"
@@ -62,7 +64,7 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
             }`}
           >
             <Film className="w-3.5 h-3.5" />
-            Video yechim
+            {t('media.video')}
           </button>
         </div>
       )}
@@ -84,13 +86,13 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
           type="button"
           onClick={() => setZoomed(true)}
           className="relative w-full rounded-card overflow-hidden bg-surface shadow-card cursor-zoom-in focus-ring"
-          aria-label="Rasmni kattalashtirish"
+          aria-label={t('media.zoom')}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={image}
             src={image}
-            alt="Savol rasmi"
+            alt={t('media.alt')}
             onError={() => setImageFailed(true)}
             className="w-full max-h-[42vh] md:max-h-[calc(100dvh-15rem)] object-contain"
           />
@@ -99,7 +101,7 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
           </span>
         </button>
       ) : image ? (
-        <div className="w-full py-8 rounded-card bg-surface-2 text-center type-caption text-muted">Rasm yuklanmadi</div>
+        <div className="w-full py-8 rounded-card bg-surface-2 text-center type-caption text-muted">{t('media.failed')}</div>
       ) : null}
 
       {zoomed &&
@@ -112,13 +114,13 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
             <button
               type="button"
               onClick={() => setZoomed(false)}
-              aria-label="Yopish"
+              aria-label={t('common.close')}
               className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
             >
               <X className="w-6 h-6" />
             </button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt="Savol rasmi" className="max-w-full max-h-full object-contain" />
+            <img src={image} alt={t('media.alt')} className="max-w-full max-h-full object-contain" />
           </div>,
           document.body,
         )}

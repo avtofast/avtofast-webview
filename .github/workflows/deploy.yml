@@ -1,0 +1,128 @@
+name: Deploy (app.avtofast.uz)
+
+# Every push to master: build the Next.js image, push it to GHCR and
+# replace the container on the server (127.0.0.1:3000, behind nginx).
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: production-webview
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/avtofast/avtofast-webview
+
+jobs:
+  check:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+
+  build:
+    name: Build & push image
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: NEXT_PUBLIC_API_URL=https://api.avtofast.uz/v1
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to server
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SERVER_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<EOF
+          Host server
+            HostName $SERVER_HOST
+            User ${{ secrets.SERVER_USER }}
+            Port ${SSH_PORT:-22}
+            IdentityFile ~/.ssh/deploy_key
+            ServerAliveInterval 30
+          EOF
+
+      - name: Replace the container
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The server reads the whole script, then runs it with stdin closed, so
+          # no command in it (docker compose run) can swallow the lines after it.
+          # The default shell stops at the first failure; keep going to report it.
+          set +e
+          {
+            printf '%s\n' "$GHCR_TOKEN"
+            cat <<'EOF'
+          set -euo pipefail
+          if docker info >/dev/null 2>&1; then D=docker; S=; else D="sudo docker"; S=sudo; fi
+          trap 'echo "FAILED (line $LINENO): $BASH_COMMAND"; $D ps -a --format "{{.Names}} {{.Image}} {{.Status}}" || true' ERR
+          echo "$GHCR_TOKEN" | $D login ghcr.io -u "$ACTOR" --password-stdin >/dev/null
+          unset GHCR_TOKEN
+          echo "==> Pull $IMAGE"
+          $D pull -q "$IMAGE"
+          $D logout ghcr.io >/dev/null || true
+
+          echo "==> Restart avtofast_webview"
+          $D rm -f avtofast_webview >/dev/null 2>&1 || true
+          $D run -d --name avtofast_webview --restart always \
+            --memory 320m -p 127.0.0.1:3000:3000 "$IMAGE" >/dev/null
+
+          for i in $(seq 1 20); do
+            if curl -fsS -m 3 -o /dev/null http://127.0.0.1:3000/; then
+              echo "Webview is up"
+              $D image prune -f >/dev/null
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Webview did not start:"
+          $D logs --tail 60 avtofast_webview 2>&1
+          exit 1
+          EOF
+          } | ssh server "IMAGE=$IMAGE:sha-${{ github.sha }} ACTOR=${{ github.actor }} bash -c 'IFS= read -r GHCR_TOKEN; export GHCR_TOKEN IMAGE ACTOR; script=\$(cat); exec bash -c \"\$script\" </dev/null'" 2>&1 | tee remote.log
+          status=${PIPESTATUS[1]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Remote deploy failed::$(tail -n 40 remote.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          fi
+          exit "$status"
+
+      - name: Public check
+        run: curl -fsS -m 10 -o /dev/null https://app.avtofast.uz/

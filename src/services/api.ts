@@ -1,5 +1,7 @@
 import type {
   Dashboard,
+  DiagnosticSummary,
+  LearningProfile,
   ExamRules,
   MockExamResult,
   MockExamSession,
@@ -14,16 +16,41 @@ import type {
   TutorAnswer,
   TutorTurn,
 } from '@/types';
+import { apiLocale, type Lang } from '@/i18n/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/v1';
 const PACK_ID = 'uz-theory-2026-09';
-const LOCALE = 'uz-Latn-UZ';
 
 const TOKEN_KEY = 'avtofast_jwt_token';
 // Whose token is stored: "tg:<id>" or "guest". A guest token left over from a
 // browser visit must not be reused once the same device opens the app inside
 // Telegram, or the learner's progress lands on an anonymous account.
 const OWNER_KEY = 'avtofast_jwt_owner';
+// A browser visitor who chose to look around without signing in.
+const GUEST_OK_KEY = 'avtofast_guest_ok';
+
+// How this browser is signed in. In Telegram the Mini App signs in by
+// itself; in a browser the learner signs in through the bot ("web") or
+// looks around as a guest.
+export type SessionKind = 'telegram' | 'web' | 'guest';
+
+// Thrown when a browser has no session and the learner has to choose.
+export class LoginRequiredError extends Error {
+  constructor() {
+    super('login required');
+  }
+}
+
+export interface WebLoginLink {
+  code: string;
+  url: string;
+  expiresAt: string;
+}
+
+export type WebLoginPoll =
+  | { status: 'pending' }
+  | { status: 'approved'; token: string; displayName: string }
+  | { status: 'expired' | 'rejected' };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -89,7 +116,9 @@ function telegramUser(): { initData: string; user: TelegramWebAppUser } | null {
   if (typeof window === 'undefined') return null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tg = (window as any).Telegram?.WebApp;
-  if (!tg?.initDataUnsafe?.user?.id) return null;
+  // The script defines Telegram.WebApp in any browser; only signed initData
+  // means the page really runs inside Telegram.
+  if (!tg?.initData || !tg?.initDataUnsafe?.user?.id) return null;
   return { initData: tg.initData, user: tg.initDataUnsafe.user };
 }
 
@@ -100,9 +129,25 @@ function newIdempotencyKey(): string {
 
 class ApiService {
   private token: string | null = null;
+  private loginListeners = new Set<() => void>();
   // One sign-in at a time: every screen asks for data on mount, and without
   // this each of them would create its own guest account.
   private signingIn: Promise<string> | null = null;
+  // The learner's language; questions, signs and the plan are asked for in
+  // it. Set by the LanguageProvider before the first request.
+  private lang: Lang = 'uz';
+
+  setLanguage(lang: Lang) {
+    this.lang = lang;
+  }
+
+  language(): Lang {
+    return this.lang;
+  }
+
+  private get locale(): string {
+    return apiLocale(this.lang);
+  }
 
   private readStoredToken(owner: string): string | null {
     if (typeof window === 'undefined') return null;
@@ -124,8 +169,94 @@ class ApiService {
     }
   }
 
+  // --- Browser sessions ---
+
+  isTelegram(): boolean {
+    return telegramUser() !== null;
+  }
+
+  // Which session this browser has, if any.
+  sessionKind(): SessionKind | null {
+    if (this.isTelegram()) return 'telegram';
+    if (this.readStoredToken('web')) return 'web';
+    if (this.readStoredToken('guest')) return 'guest';
+    try {
+      if (localStorage.getItem(GUEST_OK_KEY) === '1') return 'guest';
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  // Called when a browser session ends or is missing (logged out, token
+  // expired): the app shows the sign-in screen.
+  onLoginRequired(listener: () => void): () => void {
+    this.loginListeners.add(listener);
+    return () => this.loginListeners.delete(listener);
+  }
+
+  private requireLogin(): never {
+    this.loginListeners.forEach((l) => l());
+    throw new LoginRequiredError();
+  }
+
+  continueAsGuest() {
+    try {
+      localStorage.setItem(GUEST_OK_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }
+
+  logout() {
+    this.token = null;
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(OWNER_KEY);
+      localStorage.removeItem(GUEST_OK_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  async startWebLogin(): Promise<WebLoginLink> {
+    const res = await fetch(`${API_BASE_URL}/web-login`, { method: 'POST' });
+    if (!res.ok) throw new ApiError(res.status, "Kirish havolasini olib bo'lmadi");
+    return res.json();
+  }
+
+  async pollWebLogin(code: string): Promise<WebLoginPoll> {
+    const res = await fetch(`${API_BASE_URL}/web-login/poll`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (res.status === 202) return { status: 'pending' };
+    if (res.status === 410 || res.status === 404) {
+      const data = await res.json().catch(() => ({}));
+      return { status: data.status === 'rejected' ? 'rejected' : 'expired' };
+    }
+    if (!res.ok) throw new ApiError(res.status, 'Kirishni tekshirib bo\'lmadi');
+    const data: { token: string; user: { displayName: string } } = await res.json();
+    // A signed-in learner replaces any guest session this browser had.
+    try {
+      localStorage.removeItem(GUEST_OK_KEY);
+    } catch {
+      // ignore
+    }
+    this.storeToken(data.token, 'web');
+    return { status: 'approved', token: data.token, displayName: data.user.displayName };
+  }
+
   private async signIn(): Promise<string> {
     const tg = telegramUser();
+    if (!tg) {
+      const web = this.readStoredToken('web');
+      if (web) {
+        this.token = web;
+        return web;
+      }
+    }
     const owner = tg ? `tg:${tg.user.id}` : 'guest';
 
     const stored = this.readStoredToken(owner);
@@ -133,19 +264,17 @@ class ApiService {
       this.token = stored;
       return stored;
     }
+    // A browser makes a guest account only once the visitor chose to look
+    // around; otherwise it asks them to sign in.
+    if (!tg && this.sessionKind() !== 'guest') this.requireLogin();
 
     const res = tg
       ? await fetch(`${API_BASE_URL}/auth/telegram`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            initData: tg.initData,
-            telegramId: tg.user.id,
-            firstName: tg.user.first_name,
-            lastName: tg.user.last_name,
-            username: tg.user.username,
-            photoUrl: tg.user.photo_url,
-          }),
+          // Only Telegram's signed initData: the server takes the user from
+          // it after checking the signature, never from loose fields.
+          body: JSON.stringify({ initData: tg.initData }),
         })
       : await fetch(`${API_BASE_URL}/auth/guest`, {
           method: 'POST',
@@ -189,13 +318,24 @@ class ApiService {
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
 
-    // An expired or revoked token: sign in again once, then give up.
+    // An expired or revoked token: sign in again once, then give up. A
+    // browser signed in through Telegram goes back to the sign-in screen
+    // rather than quietly becoming a guest.
     if (res.status === 401 && !retried) {
+      const wasWeb = !this.isTelegram() && this.readStoredToken('web') !== null;
       this.token = null;
       try {
         localStorage.removeItem(TOKEN_KEY);
       } catch {
         // ignore
+      }
+      if (wasWeb) {
+        try {
+          localStorage.removeItem(OWNER_KEY);
+        } catch {
+          // ignore
+        }
+        this.requireLogin();
       }
       return this.request<T>(path, init, true);
     }
@@ -240,7 +380,7 @@ class ApiService {
   }
 
   async getRoadSigns(): Promise<RoadSignGroup[]> {
-    const res = await this.request<{ groups: RoadSignGroup[] }>(`/road-signs?locale=${LOCALE}`);
+    const res = await this.request<{ groups: RoadSignGroup[] }>(`/road-signs?locale=${this.locale}`);
     return res.groups ?? [];
   }
 
@@ -250,7 +390,7 @@ class ApiService {
   }
 
   async startPractice(request: Exclude<PracticeRequest, { kind: 'retry' }>): Promise<PracticeSession> {
-    const body: Record<string, unknown> = { packId: PACK_ID, locale: LOCALE, questionCount: 20 };
+    const body: Record<string, unknown> = { packId: PACK_ID, locale: this.locale, questionCount: 20 };
     if (request.kind === 'topic_test') {
       body.mode = 'category';
       body.category = request.category;
@@ -261,6 +401,8 @@ class ApiService {
     } else if (request.kind === 'ticket') {
       body.mode = 'ticket';
       body.ticketNumber = request.ticketNumber;
+    } else if (request.kind === 'lesson') {
+      body.mode = 'lesson';
     } else if (request.kind === 'mistakes') {
       body.mode = 'mistake_review';
       if (request.category) body.category = request.category;
@@ -275,6 +417,53 @@ class ApiService {
       idempotent: true,
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion) };
+  }
+
+  // The placement test is a practice session in mode "diagnostic": the
+  // questions come without answers, and answers are graded by the server.
+  async startDiagnostic(): Promise<{ id: string; questions: Question[] }> {
+    const res = await this.request<{ id: string; questions: BackendQuestion[] }>('/practice-sessions', {
+      method: 'POST',
+      body: { mode: 'diagnostic', packId: PACK_ID, locale: this.locale },
+      idempotent: true,
+    });
+    return { id: res.id, questions: (res.questions ?? []).map(toQuestion) };
+  }
+
+  async completeDiagnostic(sessionId: string): Promise<DiagnosticSummary> {
+    await this.completePractice(sessionId).catch(() => undefined);
+    return this.request<DiagnosticSummary>(`/diagnostics/${sessionId}/complete`, { method: 'POST', idempotent: true });
+  }
+
+  async getLearning(): Promise<LearningProfile> {
+    return this.request<LearningProfile>(`/me/learning?packId=${PACK_ID}`);
+  }
+
+  // The learner's goal: when the exam is and how much to do a day.
+  async saveOnboarding(targetExamDate: string, dailyQuestionGoal: number): Promise<void> {
+    await this.request('/me/onboarding', {
+      method: 'PUT',
+      body: {
+        acquisitionSource: 'telegram',
+        knowledgeLevel: 'beginner',
+        locale: this.locale,
+        targetExamDate,
+        dailyQuestionGoal,
+      },
+      idempotent: true,
+    });
+  }
+
+  // The language the bot writes reminders in. PATCH /me/preferences replaces
+  // every preference at once, so the others are read first and sent back
+  // unchanged.
+  async saveLanguage(lang: Lang): Promise<void> {
+    const me = await this.request<{ preferences?: Record<string, string> | null }>('/me');
+    await this.request('/me/preferences', {
+      method: 'PATCH',
+      body: { ...(me.preferences ?? {}), locale: apiLocale(lang) },
+      idempotent: true,
+    });
   }
 
   async submitPracticeAnswer(
@@ -303,7 +492,7 @@ class ApiService {
       questions: BackendQuestion[];
     }>('/mock-exams', {
       method: 'POST',
-      body: { packId: PACK_ID, locale: LOCALE, format: 'official_20' },
+      body: { packId: PACK_ID, locale: this.locale, format: 'official_20' },
       idempotent: true,
     });
     return {

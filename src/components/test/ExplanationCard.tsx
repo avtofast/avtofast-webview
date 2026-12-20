@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowRight, BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { useT } from '@/i18n';
 
 interface AnswerFeedbackProps {
   isCorrect: boolean;
@@ -36,8 +37,9 @@ export function AnswerFeedback({
   open,
   onOpenChange,
   onNext,
-  nextLabel = 'Keyingi savol',
+  nextLabel,
 }: AnswerFeedbackProps) {
+  const { t } = useT();
   const ref = useRef<HTMLDivElement | null>(null);
 
   // A wrong answer on a long question can land below the fold.
@@ -49,7 +51,7 @@ export function AnswerFeedback({
     return (
       <div className="flex items-center gap-2.5 px-4 h-12 rounded-btn bg-success-tint text-success-text animate-rise-in" role="status">
         <CircleCheck className="w-5 h-5 shrink-0" />
-        <span className="text-[15px] font-semibold">To&apos;g&apos;ri javob!</span>
+        <span className="text-[15px] font-semibold">{t('feedback.correct')}</span>
       </div>
     );
   }
@@ -64,10 +66,10 @@ export function AnswerFeedback({
             <CircleX className="w-[18px] h-[18px]" />
           </span>
           <div className="min-w-0">
-            <div className="type-title text-danger-text">Noto&apos;g&apos;ri javob</div>
+            <div className="type-title text-danger-text">{t('feedback.wrong')}</div>
             {correctLetter && (
               <div className="type-caption text-body mt-0.5">
-                To&apos;g&apos;risi: <span className="font-semibold text-success-text">{correctLetter}</span>
+                {t('feedback.correctIs')} <span className="font-semibold text-success-text">{correctLetter}</span>
                 {correctText ? <span> — {correctText}</span> : null}
               </div>
             )}
@@ -82,7 +84,7 @@ export function AnswerFeedback({
             className="w-full flex items-center justify-center gap-2 h-12 border-t border-line text-[15px] font-semibold text-brand-text hover:bg-surface-2/60 cursor-pointer focus-ring"
           >
             <BookOpenText className="w-[18px] h-[18px]" />
-            {open ? 'Izohni yopish' : "Nega? Izohni ko'rish"}
+            {open ? t('feedback.hide') : t('feedback.why')}
             <ChevronDown className={`w-4 h-4 hidden md:block transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
         )}
@@ -99,14 +101,14 @@ export function AnswerFeedback({
       <BottomSheet
         isOpen={hasExplanation && open}
         onClose={() => onOpenChange(false)}
-        title={`Nega ${correctLetter ? `${correctLetter} javob` : 'bu javob'} to'g'ri?`}
+        title={correctLetter ? t('feedback.sheetTitleLetter', { letter: correctLetter }) : t('feedback.sheetTitle')}
         dialogOnWide={false}
         z="z-[70]"
         className="md:hidden"
         footer={
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Savolga qaytish
+              {t('feedback.backToQuestion')}
             </Button>
             {onNext && (
               <Button
@@ -118,7 +120,7 @@ export function AnswerFeedback({
                   onNext();
                 }}
               >
-                {nextLabel}
+                {nextLabel ?? t('common.nextQuestion')}
               </Button>
             )}
           </div>
@@ -141,6 +143,7 @@ export function ExplanationBody({
   explanation: string;
   reference?: string;
 }) {
+  const { t } = useT();
   return (
     <div className="flex flex-col gap-3">
       {correctText && (
@@ -152,7 +155,10 @@ export function ExplanationBody({
       <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">
         <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
           <BookOpenText className="w-3.5 h-3.5" />
-          <span>Rasmiy izoh{reference ? ` · ${reference}` : ''}</span>
+          <span>
+            {t('feedback.official')}
+            {reference ? ` · ${reference}` : ''}
+          </span>
         </div>
         <p className="type-body text-body whitespace-pre-line selectable">{explanation}</p>
       </div>

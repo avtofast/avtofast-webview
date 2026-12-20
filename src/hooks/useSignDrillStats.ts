@@ -11,16 +11,17 @@ export function useSignDrillStats(): DrillStats | null {
   const { signDrill } = useApp();
   const { groups } = useRoadSigns();
   const [progress, setProgress] = useState<DrillProgress | null>(null);
+  const cards = useMemo(() => (groups ? drillCards(groups) : null), [groups]);
 
   useEffect(() => {
-    if (signDrill) return;
+    if (signDrill || !cards) return;
     // Storage is read after mount: the server render has none.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProgress(loadProgress());
-  }, [signDrill]);
+    setProgress(loadProgress(cards));
+  }, [signDrill, cards]);
 
   return useMemo(() => {
-    if (!groups || !progress) return null;
-    return drillStats(drillCards(groups), progress);
-  }, [groups, progress]);
+    if (!cards || !progress) return null;
+    return drillStats(cards, progress);
+  }, [cards, progress]);
 }

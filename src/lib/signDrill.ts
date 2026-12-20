@@ -52,15 +52,31 @@ function addDays(days: number): string {
   return dayString(d);
 }
 
-export function loadProgress(): DrillProgress {
+// Given the cards, progress kept under the old key (number and Uzbek name)
+// moves to the language-free one, once.
+export function loadProgress(cards?: DrillCard[]): DrillProgress {
   if (typeof window === 'undefined') return {};
+  let progress: DrillProgress;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    progress = parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
+  if (cards) {
+    let moved = false;
+    for (const c of cards) {
+      const legacy = `${c.code}|${c.title}`;
+      if (!progress[c.key] && progress[legacy]) {
+        progress = { ...progress, [c.key]: progress[legacy] };
+        delete progress[legacy];
+        moved = true;
+      }
+    }
+    if (moved) saveProgress(progress);
+  }
+  return progress;
 }
 
 export function saveProgress(p: DrillProgress) {
@@ -73,14 +89,15 @@ export function saveProgress(p: DrillProgress) {
 
 // Every sign that can be drilled: it needs a number and a picture. The same
 // number can appear twice in the reference (variants of one sign); number
-// and title together keep them apart.
+// and picture together keep them apart, in every language (names change
+// with the language, pictures do not).
 export function drillCards(groups: RoadSignGroup[]): DrillCard[] {
   const seen = new Set<string>();
   const out: DrillCard[] = [];
   for (const g of groups) {
     for (const s of g.signs) {
       if (!s.code || !s.imageUrl) continue;
-      const key = `${s.code}|${s.title}`;
+      const key = `${s.code}|${s.imageUrl}`;
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({ key, code: s.code, title: s.title, imageUrl: s.imageUrl, group: g.key, groupTitle: g.title, description: s.description });

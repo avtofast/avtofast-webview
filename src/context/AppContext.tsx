@@ -1,9 +1,11 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Dashboard, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
-import { api } from '@/services/api';
+import type { Dashboard, LearningProfile, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
+import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
+import { useT, type Lang } from '@/i18n';
+import { flushPendingGoal } from '@/lib/goal';
 
 interface AppContextType {
   activeTab: TabType;
@@ -25,6 +27,14 @@ interface AppContextType {
   startPractice: (request: PracticeRequest) => void;
   closePractice: () => void;
 
+  // What the learner knows (GET /me/learning); null until loaded. A missing
+  // diagnostic means the placement test has not been taken yet.
+  learning: LearningProfile | null;
+  // The placement test runs full-screen too.
+  diagnosticOpen: boolean;
+  openDiagnostic: () => void;
+  closeDiagnostic: () => void;
+
   // The sign drill runs full-screen too; group narrows it to one sign group.
   signDrill: { group?: string } | null;
   startSignDrill: (group?: string) => void;
@@ -33,6 +43,17 @@ interface AppContextType {
   // Which half of the study tab is showing: topics or exam tickets.
   studyView: StudyView;
   openStudy: (view: StudyView) => void;
+
+  // Browser only: whether the visitor must choose how to sign in, and how
+  // they are signed in.
+  needsLogin: boolean;
+  session: SessionKind | null;
+  completeLogin: () => void;
+  logout: () => void;
+
+  // Switches the app's language: the server is told (the bot writes
+  // reminders in it) and data is fetched again so questions follow.
+  changeLanguage: (lang: Lang) => void;
 
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -44,16 +65,22 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { haptic } = useTelegram();
+  const { t, lang, setLanguage } = useT();
   const [activeTab, setActiveTabState] = useState<TabType>('home');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [topics, setTopics] = useState<TopicSummary[] | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [studyView, setStudyView] = useState<StudyView>('topics');
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Kept as a flag, not a sentence, so it reads in whichever language is on.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [practiceRequest, setPracticeRequest] = useState<PracticeRequest | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [signDrill, setSignDrill] = useState<{ group?: string } | null>(null);
+  const [learning, setLearning] = useState<LearningProfile | null>(null);
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -62,11 +89,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setDashboard(d);
       setTopics(t);
       setTickets(k);
-      setLoadError(null);
+      setLoadFailed(false);
     } catch (err) {
       console.warn('API: initial load failed', err);
-      setLoadError("Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      setLoadFailed(true);
     }
+    // The learning profile is extra: without it the app still works, it
+    // just cannot personalise.
+    api
+      .getLearning()
+      .then(setLearning)
+      .catch((err) => console.warn('API: learning profile failed', err));
   }, []);
 
   useEffect(() => {
@@ -80,8 +113,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // storage unavailable: stay on the light theme
     }
-    refresh();
+    // A browser without a session chooses first: sign in or look around.
+    const kind = api.sessionKind();
+    setSession(kind);
+    if (kind === null) setNeedsLogin(true);
+    else refresh();
   }, [refresh]);
+
+  // An expired browser session, or a sign-out: back to the sign-in screen.
+  useEffect(
+    () =>
+      api.onLoginRequired(() => {
+        setNeedsLogin(true);
+        setSession(null);
+      }),
+    [],
+  );
+
+  const completeLogin = useCallback(() => {
+    setNeedsLogin(false);
+    setSession(api.sessionKind());
+    setDashboard(null);
+    setLearning(null);
+    refresh();
+    // What the learner chose before signing in — the goal and the language —
+    // goes to their account now that there is one.
+    flushPendingGoal();
+    api.saveLanguage(api.language()).catch((err) => console.warn('language not saved', err));
+  }, [refresh]);
+
+  const changeLanguage = useCallback(
+    (next: Lang) => {
+      if (next === lang) return;
+      haptic('selection');
+      setLanguage(next);
+      if (!session) return;
+      api.saveLanguage(next).catch((err) => console.warn('language not saved', err));
+      refresh();
+    },
+    [lang, session, haptic, setLanguage, refresh],
+  );
+
+  const logout = useCallback(() => {
+    api.logout();
+    setDashboard(null);
+    setTopics(null);
+    setTickets(null);
+    setLearning(null);
+    setPracticeRequest(null);
+    setDiagnosticOpen(false);
+    setSession(null);
+    setNeedsLogin(true);
+  }, []);
 
   const toggleDarkMode = useCallback(() => {
     setIsDarkMode((prev) => {
@@ -148,6 +231,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const closeSignDrill = useCallback(() => setSignDrill(null), []);
 
+  const openDiagnostic = useCallback(() => {
+    haptic('medium');
+    setPracticeRequest(null);
+    setDiagnosticOpen(true);
+  }, [haptic]);
+
+  const closeDiagnostic = useCallback(() => {
+    setDiagnosticOpen(false);
+    refresh();
+  }, [refresh]);
+
+  // The bot's buttons open the app at an entry point: ?entry=diagnostic or
+  // ?entry=lesson (or the same as a Telegram start_param). Taken once, then
+  // dropped from the address so a reload does not repeat it.
+  const entryTaken = useRef(false);
+  useEffect(() => {
+    if (entryTaken.current || typeof window === 'undefined') return;
+    entryTaken.current = true;
+    const params = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const startParam = (window as any).Telegram?.WebApp?.initDataUnsafe?.start_param as string | undefined;
+    const entry = params.get('entry') ?? startParam;
+    if (params.has('entry')) {
+      params.delete('entry');
+      const qs = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''));
+    }
+    // Opening on mount, from the address the bot gave: an external input.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (entry === 'diagnostic') setDiagnosticOpen(true);
+    else if (entry === 'lesson') setPracticeRequest({ kind: 'lesson' });
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -161,14 +277,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ticketCount: tickets?.length ?? 0,
         studyView,
         openStudy,
-        loadError,
+        loadError: loadFailed ? t('app.loadError') : null,
         refresh,
         practiceRequest,
         startPractice,
         closePractice,
+        learning,
+        diagnosticOpen,
+        openDiagnostic,
+        closeDiagnostic,
         signDrill,
         startSignDrill,
         closeSignDrill,
+        needsLogin,
+        session,
+        completeLogin,
+        logout,
+        changeLanguage,
         toastMessage,
         showToast,
       }}

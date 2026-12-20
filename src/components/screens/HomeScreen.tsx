@@ -1,18 +1,19 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Target, Ticket, TrendingDown } from 'lucide-react';
+import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
-import { categoryMeta } from '@/data/categories';
+import { categoryMeta, topicTitle } from '@/data/categories';
+import { useT, type Lang, type TFunction } from '@/i18n';
 import { ReadinessPlan } from '@/components/home/ReadinessPlan';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Button } from '@/components/ui/Button';
 import { Badge, BigStat, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, StatStrip, type Tone } from '@/components/ui/Surface';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
-import type { Dashboard, PracticeRequest, TopicSummary } from '@/types';
-import { EXAM_PASS_PERCENT } from '@/lib/exam';
+import { MasteryMap, passVerdict } from '@/components/learning/MasteryMap';
+import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
 
 interface NextStep {
   eyebrow: string;
@@ -23,6 +24,7 @@ interface NextStep {
   cta: string;
   request?: PracticeRequest;
   exam?: boolean;
+  diagnostic?: boolean;
   icon: React.ComponentType<{ className?: string }>;
   color?: string;
 }
@@ -31,18 +33,18 @@ interface NextStep {
 // mistakes that are due for review come first, because spaced repetition only
 // works if the review happens on time; then the weakest topic that still has
 // unseen tests; then a full mock exam once everything has been covered.
-function pickNextStep(dashboard: Dashboard | null, topics: TopicSummary[] | null): NextStep | null {
+function pickNextStep(dashboard: Dashboard | null, topics: TopicSummary[] | null, t: TFunction, lang: Lang): NextStep | null {
   if (!dashboard || !topics) return null;
 
   if (dashboard.dueMistakeCount > 0) {
     const n = dashboard.dueMistakeCount;
     return {
-      eyebrow: 'Takrorlash vaqti',
+      eyebrow: t('home.next.mistakesEyebrow'),
       tone: 'danger',
-      title: 'Xatolar ustida ishlash',
-      description: `${n} ta savolda oldin xato qilgansiz. Ularni hozir takrorlash eng tez natija beradi.`,
-      meta: [`${n} ta savol`, `~${Math.max(1, Math.round(n * 0.75))} daqiqa`],
-      cta: 'Takrorlashni boshlash',
+      title: t('home.next.mistakesTitle'),
+      description: t('home.next.mistakesDesc', { n }),
+      meta: [t('unit.qTa', { n }), t('unit.minApprox', { n: Math.max(1, Math.round(n * 0.75)) })],
+      cta: t('home.next.mistakesCta'),
       request: { kind: 'mistakes' },
       icon: Target,
     };
@@ -57,17 +59,17 @@ function pickNextStep(dashboard: Dashboard | null, topics: TopicSummary[] | null
       [...open].filter((t) => weak.has(t.category)).sort((a, b) => (weak.get(a.category) ?? 0) - (weak.get(b.category) ?? 0))[0] ??
       open[0];
     const testIndex = Math.min(target.completedTests + 1, target.testCount);
-    const meta = categoryMeta(target.category);
+    const meta = categoryMeta(target.category, lang);
     const isNew = target.completedTests === 0;
     return {
-      eyebrow: isNew ? 'Yangi mavzu' : 'Davom ettirish',
+      eyebrow: isNew ? t('home.next.newTopic') : t('home.next.continueTopic'),
       tone: 'brand',
-      title: target.title || meta.title,
+      title: topicTitle(target.category, target.title, lang),
       description: isNew
-        ? `${target.questionCount} ta savol, ${target.testCount} ta test. Birinchi testdan boshlang.`
-        : `${target.testCount} ta testdan ${target.completedTests} tasi ishlangan. Navbatda ${testIndex}-test.`,
-      meta: [`${testIndex}-test`, '20 savol', '~12 daqiqa'],
-      cta: isNew ? 'Testni boshlash' : 'Davom etish',
+        ? `${t('unit.qTa', { n: target.questionCount })}, ${t('unit.tests', { n: target.testCount })}. ${t('home.next.startFirst')}`
+        : t('home.next.progress', { n: target.testCount, done: target.completedTests, next: testIndex }),
+      meta: [t('unit.test', { n: testIndex }), t('unit.q', { n: 20 }), t('unit.minApprox', { n: 12 })],
+      cta: isNew ? t('common.startTest') : t('common.continue'),
       request: { kind: 'topic_test', category: target.category, testIndex },
       icon: meta.icon,
       color: meta.color,
@@ -75,37 +77,71 @@ function pickNextStep(dashboard: Dashboard | null, topics: TopicSummary[] | null
   }
 
   return {
-    eyebrow: 'Barcha mavzular ishlangan',
+    eyebrow: t('home.next.allDone'),
     tone: 'success',
-    title: 'Imtihonga tayyorlik sinovi',
-    description: 'Haqiqiy imtihon formatida 20 ta savol. Natijangizni tekshiring.',
-    meta: ['20 savol', '25 daqiqa'],
-    cta: 'Imtihonni boshlash',
+    title: t('home.next.examTitle'),
+    description: t('home.next.examDesc'),
+    meta: [t('unit.q', { n: 20 }), t('unit.min', { n: 25 })],
+    cta: t('exam.start'),
     exam: true,
     icon: FileCheck,
   };
 }
 
-function readinessBadge(score: number): { tone: Tone; label: string } {
-  if (score >= 90) return { tone: 'success', label: 'Tayyor' };
-  if (score >= 70) return { tone: 'brand', label: 'Yaxshi' };
-  if (score >= 40) return { tone: 'warning', label: "O'rtacha" };
-  return { tone: 'neutral', label: "Boshlang'ich" };
+// With the learning engine: no placement test yet → take it; otherwise the
+// day's lesson, which already carries the due reviews and weakest topics.
+function learningStep(learning: LearningProfile | null, dashboard: Dashboard | null, t: TFunction, lang: Lang): NextStep | null {
+  if (!learning) return null;
+  if (!learning.diagnostic) {
+    return {
+      eyebrow: t('home.next.firstStep'),
+      tone: 'brand',
+      title: t('home.next.diagTitle'),
+      description: t('home.next.diagDesc'),
+      meta: [t('unit.q', { n: 16 }), t('unit.minApprox', { n: 8 })],
+      cta: t('home.next.diagCta'),
+      diagnostic: true,
+      icon: Target,
+    };
+  }
+  const focus = learning.focus.map((f) => topicTitle(f.category, f.title, lang)).join(', ');
+  const due = dashboard?.dueMistakeCount ?? 0;
+  return {
+    eyebrow: t('home.next.lessonEyebrow'),
+    tone: 'brand',
+    title: t('home.next.lessonTitle'),
+    description: t('home.next.lessonDesc', { reviews: due > 0 ? t('home.next.lessonReviews', { n: Math.min(due, 6) }) : '', focus }),
+    meta: [t('unit.q', { n: 20 }), t('unit.minApprox', { n: 15 })],
+    cta: t('home.next.lessonCta'),
+    request: { kind: 'lesson' },
+    icon: Sparkles,
+  };
 }
 
-function greeting(): string {
+function readinessBadge(score: number, t: TFunction): { tone: Tone; label: string } {
+  if (score >= 90) return { tone: 'success', label: t('level.ready') };
+  if (score >= 70) return { tone: 'brand', label: t('level.good') };
+  if (score >= 40) return { tone: 'warning', label: t('level.fair') };
+  return { tone: 'neutral', label: t('level.beginner') };
+}
+
+function greeting(t: TFunction): string {
   const h = new Date().getHours();
-  if (h < 5) return 'Xayrli tun';
-  if (h < 11) return 'Xayrli tong';
-  if (h < 18) return 'Xayrli kun';
-  return 'Xayrli kech';
+  if (h < 5) return t('home.greet.night');
+  if (h < 11) return t('home.greet.morning');
+  if (h < 18) return t('home.greet.day');
+  return t('home.greet.evening');
 }
 
 export function HomeScreen() {
-  const { setActiveTab, openStudy, startPractice, startSignDrill, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
+  const { setActiveTab, openStudy, startPractice, startSignDrill, openDiagnostic, learning, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
   const { user } = useTelegram();
+  const { t, lang } = useT();
   const signStats = useSignDrillStats();
-  const next = pickNextStep(dashboard, topics);
+  const next = learningStep(learning, dashboard, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
+  const pass = learning?.passProbability ?? null;
+  const verdict = pass !== null ? passVerdict(pass, t) : null;
+  const mapped = learning && learning.groups.some((g) => g.answered > 0);
 
   const studied = (topics ?? []).filter((t) => t.questionCount > 0);
   // The syllabus has dozens of topics; home shows a handful, those already
@@ -114,36 +150,35 @@ export function HomeScreen() {
   const totalTests = studied.reduce((s, t) => s + t.testCount, 0);
   const doneTests = studied.reduce((s, t) => s + t.completedTests, 0);
   const coverage = totalTests > 0 ? Math.round((doneTests / totalTests) * 100) : 0;
-  const weak = (dashboard?.weakCategories ?? []).filter((w) => w.accuracyPercent < EXAM_PASS_PERCENT).slice(0, 3);
 
   const goal = dashboard?.dailyGoal;
   const goalPct = goal && goal.target > 0 ? Math.min(100, (goal.completed / goal.target) * 100) : 0;
-  const badge = dashboard ? readinessBadge(dashboard.readinessScore) : null;
+  const badge = dashboard ? readinessBadge(dashboard.readinessScore, t) : null;
 
   return (
     <Page>
       {/* Greeting + today's goal */}
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="type-caption text-muted">{greeting()}</p>
-          <h1 className="type-h1 sm:type-display text-ink">{user?.first_name ? `${user.first_name}, salom!` : 'Assalomu alaykum!'}</h1>
+          <p className="type-caption text-muted">{greeting(t)}</p>
+          <h1 className="type-h1 sm:type-display text-ink">{user?.first_name ? t('home.hello', { name: user.first_name }) : t('home.helloAnon')}</h1>
         </div>
         <button
           type="button"
-          onClick={() => showToast(goal ? `Bugungi maqsad: ${goal.target} ta savol. ${goal.completed} tasi bajarildi.` : 'Maqsad yuklanmoqda')}
+          onClick={() => showToast(goal ? t('home.goalToast', { n: goal.target, done: goal.completed }) : t('home.goalLoading'))}
           className="flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full bg-surface shadow-card pressable focus-ring cursor-pointer shrink-0"
-          aria-label="Bugungi maqsad"
+          aria-label={t('home.goalAria')}
         >
           <ProgressRing progress={goalPct} size={36} strokeWidth={4} color={goalPct >= 100 ? '#16A34A' : '#2563EB'} showText={false} />
           <span className="text-left">
             <span className="block text-[15px] leading-5 font-semibold text-ink tnum">{goal ? `${goal.completed}/${goal.target}` : '—'}</span>
-            <span className="block text-[11px] leading-3 text-muted">bugun</span>
+            <span className="block text-[11px] leading-3 text-muted">{t('home.today')}</span>
           </span>
         </button>
       </div>
 
       {loadError && !dashboard && (
-        <Notice action="Qayta urinish" onAction={refresh}>
+        <Notice action={t('common.retry')} onAction={refresh}>
           {loadError}
         </Notice>
       )}
@@ -173,7 +208,7 @@ export function HomeScreen() {
                 block
                 className="sm:w-auto sm:self-start sm:px-7 mt-auto"
                 icon={<Play className="w-[18px] h-[18px] fill-current" />}
-                onClick={() => (next.exam ? setActiveTab('exam') : next.request && startPractice(next.request))}
+                onClick={() => (next.diagnostic ? openDiagnostic() : next.exam ? setActiveTab('exam') : next.request && startPractice(next.request))}
               >
                 {next.cta}
               </Button>
@@ -188,28 +223,44 @@ export function HomeScreen() {
           )}
         </Card>
 
-        {/* Readiness — one big number */}
+        {/* The one number: the chance of passing today, once it is known */}
         <Card className="lg:col-span-2 flex flex-col gap-5">
-          <BigStat
-            label="Imtihonga tayyorlik"
-            value={
-              dashboard ? (
+          {pass !== null && verdict ? (
+            <BigStat
+              label={t('learn.passChance')}
+              value={
                 <>
-                  {dashboard.readinessScore}
+                  {Math.round(pass * 100)}
                   <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
                 </>
-              ) : (
-                '—'
-              )
-            }
-            badge={badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
+              }
+              badge={<Badge tone={verdict.tone}>{verdict.label}</Badge>}
+            />
+          ) : (
+            <BigStat
+              label={t('learn.readiness')}
+              value={
+                dashboard ? (
+                  <>
+                    {dashboard.readinessScore}
+                    <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
+                  </>
+                ) : (
+                  '—'
+                )
+              }
+              badge={badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
+            />
+          )}
+          <ProgressBar
+            value={pass !== null ? pass * 100 : (dashboard?.readinessScore ?? 0)}
+            tone={verdict?.tone === 'success' || badge?.tone === 'success' ? 'success' : 'brand'}
           />
-          <ProgressBar value={dashboard?.readinessScore ?? 0} tone={badge?.tone === 'success' ? 'success' : 'brand'} />
           <StatStrip
             items={[
-              { label: 'Aniqlik', value: dashboard ? `${dashboard.accuracyPercent}%` : '—' },
-              { label: 'Qamrov', value: topics ? `${coverage}%` : '—' },
-              { label: 'Imtihonlar', value: dashboard ? dashboard.completedMockExams : '—' },
+              { label: t('stat.accuracy'), value: dashboard ? `${dashboard.accuracyPercent}%` : '—' },
+              { label: t('stat.coverage'), value: topics ? `${coverage}%` : '—' },
+              { label: t('stat.exams'), value: dashboard ? dashboard.completedMockExams : '—' },
             ]}
           />
         </Card>
@@ -217,51 +268,51 @@ export function HomeScreen() {
 
       {/* Quick actions */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <QuickAction icon={Layers} title="Mavzular" hint={topics ? `${doneTests}/${totalTests} test` : ' '} onClick={() => openStudy('topics')} />
+        <QuickAction
+          icon={Layers}
+          title={t('study.topics')}
+          hint={topics ? t('unit.testsFraction', { done: doneTests, total: totalTests }) : ' '}
+          onClick={() => openStudy('topics')}
+        />
         <QuickAction
           icon={Signpost}
-          title="Belgilarni yodlash"
-          hint={signStats ? (signStats.due > 0 ? `${signStats.due} ta takrorlash` : `${signStats.learned}/${signStats.total} o'rganildi`) : ' '}
+          title={t('signs.drill')}
+          hint={
+            signStats
+              ? signStats.due > 0
+                ? t('unit.reviews', { n: signStats.due })
+                : t('home.qa.signsLearned', { learned: signStats.learned, total: signStats.total })
+              : ' '
+          }
           badge={signStats && signStats.due > 0 ? signStats.due : undefined}
           onClick={() => startSignDrill()}
         />
         <QuickAction
           icon={Target}
-          title="Xatolarim"
-          hint={dashboard ? (dashboard.dueMistakeCount > 0 ? `${dashboard.dueMistakeCount} ta takrorlash` : "Hozircha yo'q") : ' '}
+          title={t('home.qa.mistakes')}
+          hint={dashboard ? (dashboard.dueMistakeCount > 0 ? t('unit.reviews', { n: dashboard.dueMistakeCount }) : t('home.qa.none')) : ' '}
           badge={dashboard?.dueMistakeCount || undefined}
           onClick={() =>
             dashboard?.dueMistakeCount
               ? startPractice({ kind: 'mistakes' })
-              : showToast("Takrorlanadigan xato yo'q. Xato qilingan savollar ertasi kuni shu yerda paydo bo'ladi.")
+              : showToast(t('home.qa.noMistakesToast'))
           }
         />
-        <QuickAction icon={Ticket} title="Biletlar" hint={tickets ? `${tickets.length} ta bilet` : ' '} onClick={() => openStudy('tickets')} />
+        <QuickAction icon={Ticket} title={t('study.tickets')} hint={tickets ? t('unit.tickets', { n: tickets.length }) : ' '} onClick={() => openStudy('tickets')} />
       </div>
 
-      {/* Weak spots: where the points are being lost */}
-      {weak.length > 0 && (
+      {/* Knowledge map: every group, weakest first; a tap practises its weakest topic */}
+      {mapped && (
         <section>
-          <SectionHeader title="Zaif joylaringiz" />
-          <ListGroup>
-            {weak.map((w) => {
-              const meta = categoryMeta(w.category);
-              const title = topics?.find((t) => t.category === w.category)?.title || meta.title;
-              return (
-                <Row
-                  key={w.category}
-                  leading={<IconTile icon={TrendingDown} color={w.accuracyPercent < 60 ? '#DC2626' : '#D97706'} />}
-                  title={title}
-                  subtitle={w.dueMistakes > 0 ? `${w.dueMistakes} ta xato takrorlashni kutmoqda` : '20 ta aralash savol bilan mustahkamlang'}
-                  trailing={<Badge tone={w.accuracyPercent < 60 ? 'danger' : 'warning'}>{w.accuracyPercent}%</Badge>}
-                  chevron
-                  onClick={() =>
-                    startPractice(w.dueMistakes > 0 ? { kind: 'mistakes', category: w.category } : { kind: 'random', category: w.category })
-                  }
-                />
-              );
-            })}
-          </ListGroup>
+          <SectionHeader title={t('home.map')} />
+          <MasteryMap
+            groups={learning!.groups}
+            sort
+            onSelect={(g) => {
+              const weakest = learning!.topics.filter((t) => t.group === g.key).sort((x, y) => x.mastery - y.mastery)[0];
+              if (weakest) startPractice({ kind: 'random', category: weakest.category });
+            }}
+          />
         </section>
       )}
 
@@ -270,26 +321,29 @@ export function HomeScreen() {
       {/* Topic coverage */}
       {homeTopics.length > 0 && (
         <section>
-          <SectionHeader title="Mavzular bo'yicha holat" action="Barchasi" onAction={() => openStudy('topics')} />
+          <SectionHeader title={t('home.topics')} action={t('common.all')} onAction={() => openStudy('topics')} />
           <ListGroup>
-            {homeTopics.map((t) => {
-              const meta = categoryMeta(t.category);
-              const pct = t.testCount > 0 ? Math.round((t.completedTests / t.testCount) * 100) : 0;
+            {homeTopics.map((topic) => {
+              const meta = categoryMeta(topic.category, lang);
+              const pct = topic.testCount > 0 ? Math.round((topic.completedTests / topic.testCount) * 100) : 0;
               return (
                 <Row
-                  key={t.category}
+                  key={topic.category}
                   leading={<IconTile icon={meta.icon} color={meta.color} />}
-                  title={<span className="block truncate">{t.title || meta.title}</span>}
+                  title={<span className="block truncate">{topicTitle(topic.category, topic.title, lang)}</span>}
                   subtitle={
                     <span className="flex items-center gap-3">
                       <ProgressBar value={pct} size="sm" className="max-w-32" />
                       <span className="shrink-0 tnum">
-                        {t.completedTests}/{t.testCount} test{t.accuracyPercent > 0 ? ` · ${t.accuracyPercent}%` : ''}
+                        {t('unit.testsFraction', { done: topic.completedTests, total: topic.testCount })}
+                        {topic.accuracyPercent > 0 ? ` · ${topic.accuracyPercent}%` : ''}
                       </span>
                     </span>
                   }
                   chevron
-                  onClick={() => startPractice({ kind: 'topic_test', category: t.category, testIndex: Math.min(t.completedTests + 1, t.testCount) })}
+                  onClick={() =>
+                    startPractice({ kind: 'topic_test', category: topic.category, testIndex: Math.min(topic.completedTests + 1, topic.testCount) })
+                  }
                 />
               );
             })}
@@ -300,9 +354,9 @@ export function HomeScreen() {
       <ListGroup>
         <Row
           leading={<IconTile icon={Bot} />}
-          title="AI Ustoz"
-          subtitle="Qoidalar bo'yicha savol-javob yordamchisi"
-          trailing={<Badge tone="warning">Tez kunda</Badge>}
+          title={t('ai.title')}
+          subtitle={t('home.aiSubtitle')}
+          trailing={<Badge tone="warning">{t('common.soon')}</Badge>}
           onClick={() => setActiveTab('ai')}
         />
       </ListGroup>

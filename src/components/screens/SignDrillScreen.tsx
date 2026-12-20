@@ -23,6 +23,7 @@ import {
   type DrillCard,
   type DrillProgress,
 } from '@/lib/signDrill';
+import { useT } from '@/i18n';
 
 interface Step {
   card: DrillCard;
@@ -44,6 +45,7 @@ interface Outcome {
 export function SignDrillScreen() {
   const { signDrill, closeSignDrill } = useApp();
   const { haptic } = useTelegram();
+  const { t } = useT();
   const { groups, error, retry: retryLoad } = useRoadSigns();
   const cards = useMemo(() => (groups ? drillCards(groups) : []), [groups]);
 
@@ -65,7 +67,7 @@ export function SignDrillScreen() {
   const groupTitle = groups?.find((g) => g.key === group)?.title;
 
   const start = useCallback(() => {
-    const p = loadProgress();
+    const p = loadProgress(cards);
     setProgress(p);
     setSteps(buildSession(cards, p, group).map((card) => ({ card, options: optionsFor(card, cards), retry: false })));
     setIndex(0);
@@ -154,13 +156,13 @@ export function SignDrillScreen() {
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className="w-full max-w-2xl mx-auto px-4 pb-3">
           <div className="flex items-center gap-2 h-14">
-            <IconButton label="Chiqish" onClick={closeSignDrill} className="-ml-2">
+            <IconButton label={t('common.exit')} onClick={closeSignDrill} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
-              <div className="type-title text-ink truncate">Belgilarni yodlash</div>
+              <div className="type-title text-ink truncate">{t('signs.drill')}</div>
               <div className="type-caption text-muted truncate tnum">
-                {groupTitle ?? 'Barcha belgilar'}
+                {groupTitle ?? t('drill.allSigns')}
                 {steps.length > 0 && !done ? ` · ${Math.min(index + 1, steps.length)} / ${steps.length}` : ''}
               </div>
             </div>
@@ -179,8 +181,8 @@ export function SignDrillScreen() {
       <div className="flex-1 overflow-y-auto overscroll-contain">
         <div className="w-full max-w-2xl mx-auto px-4 py-5 flex flex-col gap-4">
           {error ? (
-            <Notice action="Qayta urinish" onAction={retryLoad}>
-              Belgilarni yuklab bo&apos;lmadi.
+            <Notice action={t('common.retry')} onAction={retryLoad}>
+              {t('signs.loadError')}
             </Notice>
           ) : !groups || steps.length === 0 ? (
             <QuestionSkeleton />
@@ -199,11 +201,11 @@ export function SignDrillScreen() {
               <Card className="flex flex-col items-center gap-3 !py-6">
                 <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-2xl bg-white flex items-center justify-center p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={resolveMediaUrl(step.card.imageUrl)} alt="Belgi" className="max-w-full max-h-full object-contain" />
+                  <img src={resolveMediaUrl(step.card.imageUrl)} alt={t('common.signAlt')} className="max-w-full max-h-full object-contain" />
                 </div>
                 <div className="flex items-center gap-2">
-                  {step.retry && <Badge tone="warning">Qayta</Badge>}
-                  <span className="type-title text-ink">Bu qaysi belgi?</span>
+                  {step.retry && <Badge tone="warning">{t('drill.again')}</Badge>}
+                  <span className="type-title text-ink">{t('drill.which')}</span>
                 </div>
               </Card>
 
@@ -217,7 +219,9 @@ export function SignDrillScreen() {
                 <div ref={revealRef} className="scroll-mb-4">
                   <Card className="flex flex-col gap-2.5 animate-rise-in">
                     <div className="flex items-center gap-2">
-                      <Badge tone={picked === step.card.title ? 'success' : 'danger'}>{picked === step.card.title ? "To'g'ri" : "Noto'g'ri"}</Badge>
+                      <Badge tone={picked === step.card.title ? 'success' : 'danger'}>
+                        {picked === step.card.title ? t('common.correct') : t('common.wrong')}
+                      </Badge>
                       <span className="type-title text-ink">
                         <span className="text-brand-text tnum">{step.card.code}</span> · {step.card.title}
                       </span>
@@ -226,7 +230,7 @@ export function SignDrillScreen() {
                       <div className="pt-2.5 border-t border-line">
                         <div className="flex items-center gap-1.5 type-label text-brand-text mb-1.5">
                           <BookOpenText className="w-3.5 h-3.5" />
-                          Rasmiy ta&apos;rif · YHQ 1-ilova
+                          {t('common.signOfficial')}
                         </div>
                         {step.card.description.slice(0, 2).map((p, i) => (
                           <p key={i} className="type-body text-body selectable">
@@ -254,7 +258,7 @@ export function SignDrillScreen() {
               onClick={() => (picked ? next() : choose('__skip__'))}
               trailing={<ArrowRight className="w-5 h-5" />}
             >
-              {picked ? (index + 1 >= steps.length ? 'Natija' : 'Keyingi belgi') : 'Bilmayman'}
+              {picked ? (index + 1 >= steps.length ? t('common.result') : t('drill.nextSign')) : t('common.dontKnow')}
             </Button>
           </div>
         </footer>
@@ -280,6 +284,7 @@ function DrillSummary({
   onAgain: () => void;
   onClose: () => void;
 }) {
+  const { t } = useT();
   const stats = drillStats(cards, progress);
   const pct = total > 0 ? Math.round((right / total) * 100) : 0;
   const learnedPct = stats.total > 0 ? (stats.learned / stats.total) * 100 : 0;
@@ -300,23 +305,21 @@ function DrillSummary({
           }
         />
         <div>
-          <h2 className="type-h1 text-ink">{pct >= 80 ? 'Ajoyib xotira!' : pct >= 50 ? 'Yaxshi boshlanish' : 'Takrorlash kerak'}</h2>
-          <p className="type-body text-muted mt-1 max-w-sm">
-            To&apos;g&apos;ri topilgan belgilar keyinroq, xatolar esa ertaga qaytadi — shunday qilib ular uzoq esda qoladi.
-          </p>
+          <h2 className="type-h1 text-ink">{pct >= 80 ? t('drill.great') : pct >= 50 ? t('drill.good') : t('drill.needsWork')}</h2>
+          <p className="type-body text-muted mt-1 max-w-sm">{t('drill.summaryText')}</p>
         </div>
         <div className="w-full pt-4 border-t border-line flex flex-col gap-3">
           <StatStrip
             items={[
-              { label: "O'rganildi", value: stats.learned, tone: 'text-success-text' },
-              { label: 'Takrorlash', value: stats.due },
-              { label: 'Yangi', value: stats.fresh },
+              { label: t('drill.statLearned'), value: stats.learned, tone: 'text-success-text' },
+              { label: t('drill.statReview'), value: stats.due },
+              { label: t('drill.statNew'), value: stats.fresh },
             ]}
           />
           <div>
             <ProgressBar value={learnedPct} tone="success" />
             <p className="type-caption text-muted mt-1.5 tnum">
-              {stats.total} ta belgidan {stats.learned} tasi mustahkam o&apos;rganildi ({MASTERED_BOX}-bosqich)
+              {t('drill.learnedOf', { n: stats.total, learned: stats.learned, box: MASTERED_BOX })}
             </p>
           </div>
         </div>
@@ -324,16 +327,16 @@ function DrillSummary({
 
       <div className="flex flex-col gap-2.5">
         <Button block icon={<RotateCcw className="w-5 h-5" />} onClick={onAgain}>
-          Yana 10 ta belgi
+          {t('drill.more')}
         </Button>
         <Button block variant="secondary" onClick={onClose}>
-          Yopish
+          {t('common.close')}
         </Button>
       </div>
 
       {missed.length > 0 && (
         <section>
-          <SectionHeader title="Esda tuting" />
+          <SectionHeader title={t('drill.remember')} />
           <ListGroup>
             {missed.map((c) => (
               <Row
@@ -354,7 +357,7 @@ function DrillSummary({
 
       {missed.length === 0 && total > 0 && (
         <div className="flex items-center justify-center gap-2 type-caption text-success-text">
-          <Check className="w-4 h-4" /> Bu sessiyada birorta ham xato yo&apos;q
+          <Check className="w-4 h-4" /> {t('drill.noMistakes')}
         </div>
       )}
     </div>

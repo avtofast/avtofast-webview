@@ -6,45 +6,31 @@ import { useTelegram } from '@/context/TelegramContext';
 import { useApp } from '@/context/AppContext';
 import { api, ApiError } from '@/services/api';
 import type { ChatMessage, TutorCitation, TutorContext, TutorTurn } from '@/types';
+import { useT, type MessageKey, type TFunction } from '@/i18n';
 
 // Starting points for an open chat. Each one is a topic the question bank's
 // explanations cover, so the first answer a learner sees is a grounded one.
-const SUGGESTED_QUESTIONS = [
-  "Teng ahamiyatli chorrahada kim birinchi o'tadi?",
-  "Tartibga soluvchi qo'llarini yon tomonga uzatsa nimani bildiradi?",
-  'Shatakka olish qachon taqiqlanadi?',
-  'Avtomagistralda nimalar taqiqlanadi?',
-  "Aholi punktidan tashqarida yengil avtomobil tezligi qancha bo'lishi mumkin?",
-];
+const SUGGESTED_QUESTIONS: MessageKey[] = ['chat.suggest1', 'chat.suggest2', 'chat.suggest3', 'chat.suggest4', 'chat.suggest5'];
 
-const CONTEXT_QUESTIONS = [
-  "Nega mening javobim noto'g'ri?",
-  'Bu qoidani soddaroq tushuntirib bering',
-  "Bu qoida yana qaysi holatlarda qo'llanadi?",
-];
-
-const GREETING =
-  "Assalomu alaykum! Men Avtofast AI Ustoziman. Yo'l harakati qoidalari bo'yicha savol bering — faqat Yo'l harakati qoidalari, Yo'l harakati to'g'risidagi qonun va Ma'muriy javobgarlik kodeksining rasmiy matni hamda imtihon savollarining rasmiy izohlariga tayanib javob beraman hamda qaysi bandga asoslanganimni ko'rsataman.";
-
-const CONTEXT_GREETING =
-  "Bu savolda xato qildingiz. Nimasi tushunarsiz bo'lsa, so'rang — qoidalar matni va savolning rasmiy izohiga tayanib tushuntiraman.";
+const CONTEXT_QUESTIONS: MessageKey[] = ['chat.context1', 'chat.context2', 'chat.context3'];
 
 // Earlier turns sent with each question, so a follow-up ("nega?") keeps its topic.
 const HISTORY_TURNS = 10;
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
-    if (err.status === 403 || err.status === 503) return "AI Ustoz hozircha ishlamayapti. Keyinroq urinib ko'ring.";
-    if (err.status === 429) return "Juda ko'p savol yuborildi. Bir daqiqadan so'ng qayta urinib ko'ring.";
+    if (err.status === 403 || err.status === 503) return t('chat.errorDown');
+    if (err.status === 429) return t('chat.errorRate');
   }
-  return "Javob olib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.";
+  return t('chat.errorNet');
 }
 
 function Citations({ citations }: { citations: TutorCitation[] }) {
+  const { t } = useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Manbalar</span>
+      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t('chat.sources')}</span>
       {citations.map((c) => {
         const isOpen = open === c.id;
         return (
@@ -57,9 +43,9 @@ function Citations({ citations }: { citations: TutorCitation[] }) {
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span className="flex-1 min-w-0">
-                {c.clause || 'Savollar bazasi izohi'}
+                {c.clause || t('chat.bankExplanation')}
                 <span className="block text-[10px] font-semibold text-slate-400">
-                  {c.kind === 'rule' ? 'Rasmiy hujjat matni (lex.uz)' : 'Imtihon savoli izohi'}
+                  {c.kind === 'rule' ? t('chat.ruleSource') : t('chat.questionSource')}
                 </span>
               </span>
               <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -75,7 +61,7 @@ function Citations({ citations }: { citations: TutorCitation[] }) {
                     className="self-start inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] dark:text-blue-400"
                   >
                     <ExternalLink className="w-3 h-3" />
-                    lex.uz da ochish
+                    {t('chat.openLex')}
                   </a>
                 )}
               </div>
@@ -97,10 +83,11 @@ interface AIChatScreenProps {
 export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
   const { haptic, user } = useTelegram();
   const { setActiveTab } = useApp();
+  const { t } = useT();
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 'greeting', sender: 'ai', text: context ? CONTEXT_GREETING : GREETING },
+    { id: 'greeting', sender: 'ai', text: t(context ? 'chat.contextGreeting' : 'chat.greeting') },
   ]);
-  const [inputText, setInputText] = useState(context ? CONTEXT_QUESTIONS[0] : '');
+  const [inputText, setInputText] = useState(context ? t(CONTEXT_QUESTIONS[0]) : '');
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -140,13 +127,13 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
         haptic('light');
       } catch (err) {
         console.warn('tutor: ask failed', err);
-        setMessages((prev) => [...prev, { id: `err-${Date.now()}`, sender: 'ai', text: errorText(err), failed: true }]);
+        setMessages((prev) => [...prev, { id: `err-${Date.now()}`, sender: 'ai', text: errorText(err, t), failed: true }]);
         haptic('error');
       } finally {
         setIsTyping(false);
       }
     },
-    [context, haptic],
+    [context, haptic, t],
   );
 
   const handleSend = (textToSend?: string) => {
@@ -178,7 +165,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
     }
   };
 
-  const suggestions = context ? CONTEXT_QUESTIONS : SUGGESTED_QUESTIONS;
+  const suggestions = (context ? CONTEXT_QUESTIONS : SUGGESTED_QUESTIONS).map((key) => t(key));
   const asked = messages.some((m) => m.sender === 'user');
 
   return (
@@ -198,7 +185,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
         <button
           type="button"
           onClick={onClose ?? (() => setActiveTab('home'))}
-          aria-label={onClose ? 'Testga qaytish' : 'Bosh sahifaga qaytish'}
+          aria-label={onClose ? t('chat.backToTest') : t('chat.backHome')}
           className="w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -207,8 +194,8 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
           <Bot className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Avtofast AI Ustoz</h2>
-          <span className="text-[11px] text-slate-400 block truncate">Faqat rasmiy izohlar asosida javob beradi</span>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{t('chat.title')}</h2>
+          <span className="text-[11px] text-slate-400 block truncate">{t('chat.subtitle')}</span>
         </div>
       </div>
 
@@ -218,12 +205,12 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
           <p className="font-bold text-slate-800 dark:text-slate-100 line-clamp-3 whitespace-pre-line">{context.questionText}</p>
           {context.selectedText && (
             <p className="mt-1.5 text-red-700 dark:text-red-300">
-              <span className="font-bold">Sizning javobingiz:</span> {context.selectedText}
+              <span className="font-bold">{t('chat.yourAnswer')}</span> {context.selectedText}
             </p>
           )}
           {context.correctText && (
             <p className="mt-0.5 text-emerald-700 dark:text-emerald-300">
-              <span className="font-bold">To&apos;g&apos;ri javob:</span> {context.correctText}
+              <span className="font-bold">{t('chat.correctAnswer')}</span> {context.correctText}
             </p>
           )}
         </div>
@@ -255,7 +242,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
                 {!isUser && msg.grounded === false && !msg.failed && (
                   <span className="self-start inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
                     <CircleHelp className="w-3.5 h-3.5" />
-                    Manbada topilmadi
+                    {t('chat.notFound')}
                   </span>
                 )}
 
@@ -271,7 +258,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
                     className="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/70 dark:bg-slate-900/60 text-xs font-bold active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Qayta yuborish
+                    {t('chat.resend')}
                   </button>
                 )}
 
@@ -282,7 +269,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
                     className="self-end inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-[11px] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 font-semibold active:scale-95 transition-all"
                   >
                     <Volume2 className="w-3 h-3" />
-                    <span>Eshitish</span>
+                    <span>{t('chat.listen')}</span>
                   </button>
                 )}
               </div>
@@ -295,7 +282,7 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce" />
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:0.2s]" />
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:0.4s]" />
-            <span className="text-slate-500 font-medium">Qoidalardan javob izlanmoqda...</span>
+            <span className="text-slate-500 font-medium">{t('chat.searching')}</span>
           </div>
         )}
 
@@ -333,14 +320,14 @@ export function AIChatScreen({ context, onClose }: AIChatScreenProps) {
             if (e.key === 'Enter') handleSend();
           }}
           maxLength={1000}
-          placeholder="Yo'l harakati qoidasini so'rang..."
+          placeholder={t('chat.placeholder')}
           className="flex-1 h-12 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
         />
         <button
           type="button"
           onClick={() => handleSend()}
           disabled={!inputText.trim() || isTyping}
-          aria-label="Yuborish"
+          aria-label={t('chat.send')}
           className="w-12 h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-95 disabled:opacity-40 disabled:active:scale-100 text-white flex items-center justify-center transition-all cursor-pointer shadow-sm shadow-blue-500/20"
         >
           <ArrowUp className="w-5 h-5 stroke-[2.5]" />

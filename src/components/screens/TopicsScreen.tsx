@@ -6,7 +6,8 @@ import { useApp, StudyView } from '@/context/AppContext';
 import { TicketsView } from '@/components/screens/TicketsView';
 import { SignsView } from '@/components/screens/SignsView';
 import { api } from '@/services/api';
-import { categoryMeta, TOPIC_GROUPS } from '@/data/categories';
+import { categoryMeta, groupTitle, topicSource, topicTitle, TOPIC_GROUPS } from '@/data/categories';
+import { useT } from '@/i18n';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, IconTile, ListGroup, Notice, PageHeader, ProgressBar, Row, SearchField, Segmented, Skeleton } from '@/components/ui/Surface';
@@ -16,6 +17,7 @@ import { scoreTone } from '@/lib/exam';
 
 export function TopicsScreen() {
   const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy } = useApp();
+  const { t, lang } = useT();
   const [query, setQuery] = useState('');
   const [openCategory, setOpenCategory] = useState<string | null>(null);
 
@@ -28,7 +30,7 @@ export function TopicsScreen() {
     return (
       <Page>
         <StudySwitch view={studyView} onChange={openStudy} />
-        <PageHeader title="Yo'l belgilari" subtitle="Har bir belgining rasmiy ta'rifi (YHQ 1-ilova) va unga oid savollar." />
+        <PageHeader title={t('signs.title')} subtitle={t('signs.subtitle')} />
         <SignsView />
       </Page>
     );
@@ -39,12 +41,8 @@ export function TopicsScreen() {
       <Page>
         <StudySwitch view={studyView} onChange={openStudy} />
         <PageHeader
-          title="Imtihon biletlari"
-          subtitle={
-            tickets
-              ? `${tickets.length} ta bilet, har birida 20 tagacha savol — imtihon markazlaridagi tartibda, barcha mavzular aralash.`
-              : 'Biletlar yuklanmoqda…'
-          }
+          title={t('tickets.title')}
+          subtitle={tickets ? t('tickets.subtitle', { n: tickets.length }) : t('tickets.loading')}
         />
         <TicketsView />
       </Page>
@@ -52,21 +50,24 @@ export function TopicsScreen() {
   }
 
   const q = query.trim().toLowerCase();
-  const visible = (topics ?? []).filter((t) => {
+  const visible = (topics ?? []).filter((topic) => {
     if (!q) return true;
-    const meta = categoryMeta(t.category);
-    return [t.title || meta.title, t.groupTitle, t.source ?? meta.description].some((s) => s?.toLowerCase().includes(q));
+    return [
+      topicTitle(topic.category, topic.title, lang),
+      groupTitle(topic.group, topic.groupTitle, lang),
+      topicSource(topic.category, topic.source, lang),
+    ].some((s) => s?.toLowerCase().includes(q));
   });
   // Topics arrive in syllabus order; grouping keeps that order within each
   // heading, and headings follow the order of their first topic.
   const groups: { key: string; title: string; topics: TopicSummary[] }[] = [];
-  for (const t of visible) {
-    let g = groups.find((x) => x.key === t.group);
+  for (const topic of visible) {
+    let g = groups.find((x) => x.key === topic.group);
     if (!g) {
-      g = { key: t.group, title: t.groupTitle || TOPIC_GROUPS[t.group]?.title || t.group, topics: [] };
+      g = { key: topic.group, title: groupTitle(topic.group, topic.groupTitle, lang), topics: [] };
       groups.push(g);
     }
-    g.topics.push(t);
+    g.topics.push(topic);
   }
   const totalQuestions = (topics ?? []).reduce((sum, t) => sum + t.questionCount, 0);
   const topicCount = (topics ?? []).length;
@@ -75,18 +76,18 @@ export function TopicsScreen() {
     <Page>
       <StudySwitch view={studyView} onChange={openStudy} />
       <PageHeader
-        title="Mavzular"
+        title={t('study.topics')}
         subtitle={
           topics
-            ? `${totalQuestions} ta savol Yo'l harakati qoidalari bo'yicha ${topicCount} ta mavzuga bo'lingan. Har bir test — 20 ta savol.`
-            : 'Mavzular yuklanmoqda…'
+            ? t('topics.subtitle', { questions: t('unit.qTa', { n: totalQuestions }), topics: t('topics.countAcc', { n: topicCount }) })
+            : t('topics.loading')
         }
       >
-        <SearchField value={query} onChange={setQuery} placeholder="Mavzuni qidirish…" />
+        <SearchField value={query} onChange={setQuery} placeholder={t('topics.search')} />
       </PageHeader>
 
       {loadError && !topics && (
-        <Notice action="Qayta urinish" onAction={refresh}>
+        <Notice action={t('common.retry')} onAction={refresh}>
           {loadError}
         </Notice>
       )}
@@ -99,15 +100,15 @@ export function TopicsScreen() {
         </div>
       )}
 
-      {topics && groups.length === 0 && <p className="type-body text-muted text-center py-6">&ldquo;{query}&rdquo; bo&apos;yicha mavzu topilmadi.</p>}
+      {topics && groups.length === 0 && <p className="type-body text-muted text-center py-6">{t('topics.notFound', { q: query })}</p>}
 
       {groups.map((group) => {
         const meta = TOPIC_GROUPS[group.key];
         const Icon = meta?.icon ?? BookOpenText;
         const color = meta?.color ?? '#64748B';
-        const questions = group.topics.reduce((s, t) => s + t.questionCount, 0);
-        const tests = group.topics.reduce((s, t) => s + t.testCount, 0);
-        const done = group.topics.reduce((s, t) => s + t.completedTests, 0);
+        const questions = group.topics.reduce((s, x) => s + x.questionCount, 0);
+        const tests = group.topics.reduce((s, x) => s + x.testCount, 0);
+        const done = group.topics.reduce((s, x) => s + x.completedTests, 0);
         return (
           <section key={group.key} className="flex flex-col gap-3">
             <div className="flex items-center gap-3 px-1">
@@ -115,7 +116,7 @@ export function TopicsScreen() {
               <div className="flex-1 min-w-0">
                 <h2 className="type-h2 text-ink">{group.title}</h2>
                 <p className="type-caption text-muted tnum">
-                  {group.topics.length} mavzu · {questions} savol
+                  {t('unit.topics', { n: group.topics.length })} · {t('unit.q', { n: questions })}
                 </p>
               </div>
               {tests > 0 && (
@@ -137,26 +138,30 @@ export function TopicsScreen() {
 }
 
 function TopicRow({ topic, color, onOpen }: { topic: TopicSummary; color: string; onOpen: () => void }) {
-  const meta = categoryMeta(topic.category);
+  const { t, lang } = useT();
   const coverage = topic.testCount > 0 ? Math.round((topic.completedTests / topic.testCount) * 100) : 0;
   const empty = topic.questionCount === 0;
-  const source = topic.source ?? meta.description;
+  const source = topicSource(topic.category, topic.source, lang);
   const complete = !empty && topic.completedTests >= topic.testCount;
 
   return (
     <Row
       onClick={onOpen}
       disabled={empty}
-      title={topic.title || meta.title}
+      title={topicTitle(topic.category, topic.title, lang)}
       subtitle={
         <span className="flex flex-wrap gap-x-2 tnum">
           {source && <span>{source}</span>}
-          <span>{empty ? "savollar tez orada qo'shiladi" : `${topic.questionCount} savol · ${topic.completedTests}/${topic.testCount} test`}</span>
+          <span>
+            {empty
+              ? t('topics.comingSoon')
+              : `${t('unit.q', { n: topic.questionCount })} · ${t('unit.testsFraction', { done: topic.completedTests, total: topic.testCount })}`}
+          </span>
         </span>
       }
       trailing={
         <>
-          {topic.dueMistakes > 0 && <Badge tone="danger">{topic.dueMistakes} xato</Badge>}
+          {topic.dueMistakes > 0 && <Badge tone="danger">{t('unit.mistakesShort', { n: topic.dueMistakes })}</Badge>}
           {!empty &&
             (complete ? (
               <span className="w-9 h-9 rounded-full bg-success-tint text-success-text flex items-center justify-center shrink-0">
@@ -174,9 +179,11 @@ function TopicRow({ topic, color, onOpen }: { topic: TopicSummary; color: string
 
 function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack: () => void; reloadKey: unknown }) {
   const { startPractice } = useApp();
+  const { t, lang } = useT();
   const [tests, setTests] = useState<TopicTest[] | null>(null);
   const [error, setError] = useState(false);
-  const meta = categoryMeta(topic.category);
+  const meta = categoryMeta(topic.category, lang);
+  const source = topicSource(topic.category, topic.source, lang);
 
   // Reloaded whenever a practice session closes (reloadKey goes back to
   // null), so the score just earned shows on its test.
@@ -207,25 +214,25 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
         className="self-start -ml-1 flex items-center gap-1.5 h-9 pl-2 pr-3 rounded-full type-caption font-semibold text-body hover:bg-surface-2 pressable focus-ring cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        Mavzular
+        {t('study.topics')}
       </button>
 
       <Card float className="flex flex-col gap-5 !p-5 sm:!p-6">
         <div className="flex items-start gap-4">
           <IconTile icon={meta.icon} color={meta.color} size={52} />
           <div className="flex-1 min-w-0">
-            <div className="type-label text-muted">{topic.groupTitle || meta.group}</div>
-            <h1 className="type-h1 text-ink mt-1">{topic.title || meta.title}</h1>
-            {(topic.source ?? meta.description) && <p className="type-caption text-muted mt-1">{topic.source ?? meta.description}</p>}
+            <div className="type-label text-muted">{groupTitle(topic.group, topic.groupTitle, lang)}</div>
+            <h1 className="type-h1 text-ink mt-1">{topicTitle(topic.category, topic.title, lang)}</h1>
+            {source && <p className="type-caption text-muted mt-1">{source}</p>}
           </div>
         </div>
 
         <div>
-          <div className="flex items-center justify-between type-caption text-muted mb-2 tnum">
+          <div className="flex items-center justify-between gap-3 type-caption text-muted mb-2 tnum">
             <span>
-              {topic.completedTests}/{topic.testCount} test ishlangan · {topic.questionCount} savol
+              {t('topics.testsDone', { done: topic.completedTests, total: topic.testCount })} · {t('unit.q', { n: topic.questionCount })}
             </span>
-            {topic.accuracyPercent > 0 && <span className="font-semibold text-body">{topic.accuracyPercent}% aniqlik</span>}
+            {topic.accuracyPercent > 0 && <span className="font-semibold text-body shrink-0">{t('topics.accuracy', { n: topic.accuracyPercent })}</span>}
           </div>
           <ProgressBar value={coverage} />
         </div>
@@ -237,26 +244,27 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
             icon={<Play className="w-[18px] h-[18px] fill-current" />}
             onClick={() => startPractice({ kind: 'topic_test', category: topic.category, testIndex: nextTest.index })}
           >
-            {nextTest.index}-testni boshlash
+            {t('topics.startTest', { n: nextTest.index })}
           </Button>
         )}
       </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <Button variant="secondary" icon={<Shuffle className="w-[18px] h-[18px]" />} onClick={() => startPractice({ kind: 'random', category: topic.category })}>
-          Aralash 20 ta
+        <Button variant="secondary" className="!px-3" icon={<Shuffle className="w-[18px] h-[18px] shrink-0" />} onClick={() => startPractice({ kind: 'random', category: topic.category })}>
+          {t('topics.random20')}
         </Button>
         <Button
           variant={topic.dueMistakes > 0 ? 'danger-soft' : 'secondary'}
           disabled={topic.dueMistakes === 0}
-          icon={<Target className="w-[18px] h-[18px]" />}
+          className="!px-3"
+          icon={<Target className="w-[18px] h-[18px] shrink-0" />}
           onClick={() => startPractice({ kind: 'mistakes', category: topic.category })}
         >
-          Xatolar · {topic.dueMistakes}
+          {t('topics.mistakes', { n: topic.dueMistakes })}
         </Button>
       </div>
 
-      {error && <Notice>Testlar ro&apos;yxatini yuklab bo&apos;lmadi.</Notice>}
+      {error && <Notice>{t('topics.testsError')}</Notice>}
 
       {!tests && !error && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -268,7 +276,7 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
 
       {tests && (
         <section className="flex flex-col gap-3">
-          <h2 className="type-h2 text-ink px-1">Testlar</h2>
+          <h2 className="type-h2 text-ink px-1">{t('topics.tests')}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {tests.map((test) => (
               <TestCard
@@ -286,6 +294,7 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
 }
 
 function TestCard({ test, isNext, onStart }: { test: TopicTest; isNext: boolean; onStart: () => void }) {
+  const { t } = useT();
   const best = test.bestCorrect;
   const done = best !== undefined && best !== null;
   const ratio = done ? best / test.questionCount : 0;
@@ -298,20 +307,20 @@ function TestCard({ test, isNext, onStart }: { test: TopicTest; isNext: boolean;
         isNext ? 'shadow-[inset_0_0_0_2px_#2563EB]' : 'shadow-card'
       }`}
     >
-      <div className="flex items-center justify-between">
-        <span className="type-title text-ink tnum">{test.index}-test</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="type-title text-ink tnum whitespace-nowrap">{t('unit.test', { n: test.index })}</span>
         {done ? (
           <Badge tone={tone}>
             {best}/{test.questionCount}
           </Badge>
         ) : isNext ? (
-          <Badge tone="brand">Navbatda</Badge>
+          <Badge tone="brand">{t('topics.next')}</Badge>
         ) : null}
       </div>
       {done ? (
         <ProgressBar value={ratio * 100} tone={tone} size="sm" />
       ) : (
-        <span className="type-caption text-muted tnum">{test.questionCount} savol</span>
+        <span className="type-caption text-muted tnum">{t('unit.q', { n: test.questionCount })}</span>
       )}
     </button>
   );
@@ -319,16 +328,17 @@ function TestCard({ test, isNext, onStart }: { test: TopicTest; isNext: boolean;
 
 // Topics, tickets or signs: three ways through the same question bank.
 function StudySwitch({ view, onChange }: { view: StudyView; onChange: (v: StudyView) => void }) {
+  const { t } = useT();
   return (
     <Segmented
-      label="O'rganish usuli"
+      label={t('study.switchAria')}
       value={view}
       onChange={onChange}
       className="self-stretch sm:self-start"
       options={[
-        { id: 'topics', label: 'Mavzular' },
-        { id: 'tickets', label: 'Biletlar' },
-        { id: 'signs', label: 'Belgilar' },
+        { id: 'topics', label: t('study.topics') },
+        { id: 'tickets', label: t('study.tickets') },
+        { id: 'signs', label: t('study.signs') },
       ]}
     />
   );

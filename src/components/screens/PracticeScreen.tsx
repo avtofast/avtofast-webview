@@ -16,7 +16,8 @@ import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavig
 import { AnswerFeedback } from '@/components/test/ExplanationCard';
 import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
-import { EXAM_PASS_RATIO, EXAM_PASS_RULE, scoreTone } from '@/lib/exam';
+import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
+import { useT, type Lang, type TFunction } from '@/i18n';
 
 // Long enough to see the green, short enough not to wait for it.
 const AUTO_NEXT_MS = 800;
@@ -32,31 +33,36 @@ interface AnswerRecord {
   reference?: string;
 }
 
-function sessionTitle(request: PracticeRequest): { title: string; subtitle: string } {
+function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { title: string; subtitle: string } {
+  const topicOrAll = (category?: string) => (category ? categoryMeta(category, lang).title : t('practice.allTopics'));
   if (request.kind === 'topic_test') {
-    return { title: categoryMeta(request.category).title, subtitle: `${request.testIndex}-test` };
+    return { title: categoryMeta(request.category, lang).title, subtitle: t('unit.test', { n: request.testIndex }) };
   }
   if (request.kind === 'sign') {
-    return { title: `${request.code} belgisi`, subtitle: request.title };
+    return { title: t('practice.signTitle', { code: request.code }), subtitle: request.title };
   }
   if (request.kind === 'ticket') {
-    return { title: `${request.ticketNumber}-bilet`, subtitle: 'Imtihon biletlari' };
+    return { title: t('practice.ticketTitle', { n: request.ticketNumber }), subtitle: t('practice.ticketsSubtitle') };
   }
   if (request.kind === 'retry') {
-    return { title: 'Xatolarni qayta ishlash', subtitle: `${request.questions.length} ta savol` };
+    return { title: t('practice.retryTitle'), subtitle: t('unit.qTa', { n: request.questions.length }) };
+  }
+  if (request.kind === 'lesson') {
+    return { title: t('practice.lessonTitle'), subtitle: t('practice.lessonSubtitle') };
   }
   if (request.kind === 'mistakes') {
-    return { title: 'Xatolar ustida ishlash', subtitle: request.category ? categoryMeta(request.category).title : 'Barcha mavzular' };
+    return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
   }
-  return { title: 'Aralash mashq', subtitle: request.category ? categoryMeta(request.category).title : 'Barcha mavzular' };
+  return { title: t('practice.randomTitle'), subtitle: topicOrAll(request.category) };
 }
 
 export function PracticeScreen() {
   const { practiceRequest, closePractice, startPractice, topics, ticketCount } = useApp();
   const { haptic } = useTelegram();
+  const { t, rich, lang } = useT();
 
   const [session, setSession] = useState<PracticeSession | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<'empty' | 'failed' | null>(null);
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({});
   const [finished, setFinished] = useState(false);
@@ -96,14 +102,14 @@ export function PracticeScreen() {
       const s = await api.startPractice(request);
       if (seq !== loadSeq.current) return;
       if (s.questions.length === 0) {
-        setLoadError("Bu bo'limda hozircha savol yo'q.");
+        setLoadError('empty');
         return;
       }
       setSession(s);
     } catch (err) {
       if (seq !== loadSeq.current) return;
       console.warn('practice: start failed', err);
-      setLoadError("Testni yuklab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      setLoadError('failed');
     }
   }, []);
 
@@ -283,7 +289,7 @@ export function PracticeScreen() {
 
   if (!practiceRequest) return null;
 
-  const { title, subtitle } = sessionTitle(practiceRequest);
+  const { title, subtitle } = sessionTitle(practiceRequest, t, lang);
 
   const navStates: NavCellState[] = questions.map((q) => {
     const a = answers[q.id];
@@ -315,7 +321,7 @@ export function PracticeScreen() {
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
           <div className="flex items-center gap-2 h-14">
-            <IconButton label="Testdan chiqish" onClick={close} className="-ml-2">
+            <IconButton label={t('practice.exitAria')} onClick={close} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
@@ -361,13 +367,13 @@ export function PracticeScreen() {
               <span className="w-14 h-14 rounded-full bg-warning-tint text-warning-text flex items-center justify-center">
                 <TriangleAlert className="w-7 h-7" />
               </span>
-              <p className="type-body text-body max-w-xs">{loadError}</p>
+              <p className="type-body text-body max-w-xs">{loadError === 'empty' ? t('practice.empty') : t('practice.loadError')}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" size="md" onClick={close}>
-                  Yopish
+                  {t('common.close')}
                 </Button>
                 <Button size="md" onClick={() => load(practiceRequest)}>
-                  Qayta urinish
+                  {t('common.retry')}
                 </Button>
               </div>
             </div>
@@ -375,6 +381,8 @@ export function PracticeScreen() {
             <QuestionSkeleton />
           ) : finished ? (
             <ResultsView
+              t={t}
+              lang={lang}
               total={total}
               answered={answeredCount}
               correct={correctCount}
@@ -401,7 +409,7 @@ export function PracticeScreen() {
                       ? () => startPractice({ kind: 'topic_test', category: practiceRequest.category, testIndex: nextTestIndex })
                       : undefined
               }
-              nextLabel={practiceRequest.kind === 'ticket' ? 'Keyingi bilet' : 'Keyingi test'}
+              nextLabel={practiceRequest.kind === 'ticket' ? t('practice.nextTicket') : t('practice.nextTest')}
               onClose={close}
             />
           ) : question ? (
@@ -415,8 +423,8 @@ export function PracticeScreen() {
               >
                 <div>
                   <div className="type-label text-muted mb-2 tnum">
-                    Savol {current + 1}
-                    {practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category).title}` : ''}
+                    {t('common.questionN', { n: current + 1 })}
+                    {practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category, lang).title}` : ''}
                   </div>
                   <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
                 </div>
@@ -447,7 +455,7 @@ export function PracticeScreen() {
                     open={explainOpen}
                     onOpenChange={setExplainOpen}
                     onNext={goNext}
-                    nextLabel={current < total - 1 ? 'Keyingi savol' : reviewing ? 'Natijaga qaytish' : 'Testni yakunlash'}
+                    nextLabel={current < total - 1 ? t('common.nextQuestion') : reviewing ? t('practice.backToResults') : t('practice.finishTest')}
                   />
                 )}
               </QuestionLayout>
@@ -460,7 +468,7 @@ export function PracticeScreen() {
       {session && !finished && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
-            <IconButton label="Oldingi savol" tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
+            <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
             </IconButton>
             <KeyHints />
@@ -471,7 +479,13 @@ export function PracticeScreen() {
               icon={current === total - 1 && !reviewing ? <Check className="w-5 h-5" /> : undefined}
               trailing={current < total - 1 ? <ArrowRight className="w-5 h-5" /> : undefined}
             >
-              {current < total - 1 ? (answer ? 'Keyingi savol' : "O'tkazib yuborish") : reviewing ? 'Natijaga qaytish' : 'Testni yakunlash'}
+              {current < total - 1
+                ? answer
+                  ? t('common.nextQuestion')
+                  : t('practice.skip')
+                : reviewing
+                  ? t('practice.backToResults')
+                  : t('practice.finishTest')}
             </Button>
           </div>
         </footer>
@@ -480,7 +494,7 @@ export function PracticeScreen() {
       <BottomSheet
         isOpen={confirmFinish}
         onClose={() => setConfirmFinish(false)}
-        title="Testni yakunlaysizmi?"
+        title={t('practice.confirmTitle')}
         z="z-[70]"
         footer={
           <div className="flex gap-3">
@@ -493,17 +507,20 @@ export function PracticeScreen() {
                 if (firstEmpty >= 0) goTo(firstEmpty);
               }}
             >
-              Javobsizlarga
+              {t('practice.toUnanswered')}
             </Button>
             <Button variant="success" className="flex-1" onClick={finish}>
-              Yakunlash
+              {t('practice.finish')}
             </Button>
           </div>
         }
       >
         <p className="type-body text-body">
-          <span className="font-semibold text-ink tnum">{total - answeredCount} ta</span> savolga javob berilmagan. Ular natijaga xato sifatida emas,
-          javobsiz deb hisoblanadi.
+          {rich(
+            'practice.confirmText',
+            { count: <span className="font-semibold text-ink tnum">{t('practice.confirmCount', { n: total - answeredCount })}</span> },
+            total - answeredCount,
+          )}
         </p>
       </BottomSheet>
     </div>
@@ -524,17 +541,18 @@ function streaks(answers: Record<string, AnswerRecord>): { current: number; best
 
 // Desktop keyboard shortcuts, in the footer where the hands already are.
 export function KeyHints() {
+  const { t } = useT();
   return (
     <div className="hidden lg:flex flex-1 items-center gap-3 type-caption text-faint">
       <span className="flex items-center gap-1">
-        <Kbd>1</Kbd>–<Kbd>4</Kbd> javob
+        <Kbd>1</Kbd>–<Kbd>4</Kbd> {t('practice.keyAnswer')}
       </span>
       <span className="flex items-center gap-1">
         <Kbd>←</Kbd>
-        <Kbd>→</Kbd> o&apos;tish
+        <Kbd>→</Kbd> {t('practice.keyMove')}
       </span>
       <span className="flex items-center gap-1">
-        <Kbd>I</Kbd> izoh
+        <Kbd>I</Kbd> {t('practice.keyExplain')}
       </span>
     </div>
   );
@@ -545,8 +563,9 @@ function Kbd({ children }: { children: React.ReactNode }) {
 }
 
 export function QuestionSkeleton() {
+  const { t } = useT();
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4" aria-label="Yuklanmoqda">
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4" aria-label={t('common.loadingAria')}>
       <Skeleton className="h-48 w-full" />
       <Skeleton className="h-5 w-24 !rounded-lg" />
       <Skeleton className="h-6 w-full !rounded-lg" />
@@ -559,6 +578,8 @@ export function QuestionSkeleton() {
 }
 
 interface ResultsViewProps {
+  t: TFunction;
+  lang: Lang;
   total: number;
   answered: number;
   correct: number;
@@ -574,6 +595,8 @@ interface ResultsViewProps {
 }
 
 function ResultsView({
+  t,
+  lang,
   total,
   answered,
   correct,
@@ -610,10 +633,10 @@ function ResultsView({
     .sort((a, b) => a.ratio - b.ratio);
 
   const verdict = examReady
-    ? { tone: 'success' as const, title: "Imtihon darajasida!", text: 'Shu natijani haqiqiy imtihonda ham ko\'rsatasiz. Davom eting.' }
+    ? { tone: 'success' as const, title: t('practice.verdictPassTitle'), text: t('practice.verdictPassText') }
     : percent >= 60
-      ? { tone: 'warning' as const, title: 'Yaxshi, lekin hali emas', text: `Imtihonda ${EXAM_PASS_RULE} kerak. Xatolarni ko'rib chiqing.` }
-      : { tone: 'danger' as const, title: "Mavzuni qayta ko'rib chiqing", text: "Har bir xato javobning rasmiy izohini o'qing va xatolarni qayta ishlang." };
+      ? { tone: 'warning' as const, title: t('practice.verdictCloseTitle'), text: t('practice.verdictCloseText', { rule: examPassRule(t) }) }
+      : { tone: 'danger' as const, title: t('practice.verdictLowTitle'), text: t('practice.verdictLowText') };
   const ringColor = verdict.tone === 'success' ? '#16A34A' : verdict.tone === 'warning' ? '#D97706' : '#DC2626';
 
   return (
@@ -635,23 +658,23 @@ function ResultsView({
           }
         />
         <div>
-          <Badge tone={verdict.tone}>{examReady ? "O'tish bali" : `O'tish uchun ${Math.ceil(EXAM_PASS_RATIO * total)} ta`}</Badge>
+          <Badge tone={verdict.tone}>{examReady ? t('practice.passMark') : t('practice.toPass', { n: Math.ceil(EXAM_PASS_RATIO * total) })}</Badge>
           <h2 className="type-h1 text-ink mt-3">{verdict.title}</h2>
           <p className="type-body text-muted mt-1 max-w-sm">{verdict.text}</p>
         </div>
         <div className="w-full pt-4 border-t border-line">
           <StatStrip
             items={[
-              { label: "To'g'ri", value: correct, tone: 'text-success-text' },
-              { label: 'Xato', value: wrong.length, tone: wrong.length ? 'text-danger-text' : undefined },
-              { label: 'Javobsiz', value: skipped },
-              { label: 'Savolga', value: avgSeconds ? `${avgSeconds}s` : '—' },
+              { label: t('common.correct'), value: correct, tone: 'text-success-text' },
+              { label: t('practice.statWrong'), value: wrong.length, tone: wrong.length ? 'text-danger-text' : undefined },
+              { label: t('practice.statSkipped'), value: skipped },
+              { label: t('practice.statPace'), value: avgSeconds ? t('unit.seconds', { n: avgSeconds }) : '—' },
             ]}
           />
         </div>
         {bestStreak >= 3 && (
           <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
-            Eng uzun seriya: {bestStreak} ta ketma-ket to&apos;g&apos;ri
+            {t('practice.bestStreak', { n: bestStreak })}
           </Badge>
         )}
       </Card>
@@ -659,7 +682,7 @@ function ResultsView({
       <div className="flex flex-col gap-2.5">
         {onMistakes && (
           <Button block variant={onNextTest ? 'danger-soft' : 'primary'} icon={<Target className="w-5 h-5" />} onClick={onMistakes}>
-            Xatolarni qayta ishlash · {wrong.length}
+            {t('practice.redoMistakes', { n: wrong.length })}
           </Button>
         )}
         {onNextTest && (
@@ -669,20 +692,20 @@ function ResultsView({
         )}
         <div className="flex gap-2.5">
           <Button variant="secondary" className="flex-1" icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
-            Qayta ishlash
+            {t('practice.redo')}
           </Button>
           <Button variant="secondary" className="flex-1" onClick={onClose}>
-            Yopish
+            {t('common.close')}
           </Button>
         </div>
       </div>
 
       {topicRows.length > 1 && (
         <section>
-          <SectionHeader title="Mavzular kesimida" />
+          <SectionHeader title={t('practice.byTopic')} />
           <ListGroup>
             {topicRows.map((r) => {
-              const meta = categoryMeta(r.category);
+              const meta = categoryMeta(r.category, lang);
               const pct = Math.round(r.ratio * 100);
               return (
                 <Row
@@ -704,7 +727,7 @@ function ResultsView({
 
       {wrong.length > 0 && (
         <section>
-          <SectionHeader title="Xato javoblar" />
+          <SectionHeader title={t('practice.wrongAnswers')} />
           <ListGroup>
             {wrong.map(({ q, i }) => (
               <Row

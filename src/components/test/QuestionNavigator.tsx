@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useT } from '@/i18n';
 
 export type NavCellState = 'empty' | 'answered' | 'correct' | 'wrong';
 
@@ -22,13 +23,14 @@ const cellStyles: Record<NavCellState, string> = {
 // later ones are otherwise off-screen exactly when they matter.
 export function QuestionNavigator({ states, current, onJump }: QuestionNavigatorProps) {
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { t } = useT();
 
   useEffect(() => {
     cellRefs.current[current]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [current]);
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1" role="navigation" aria-label="Savollar">
+    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1" role="navigation" aria-label={t('nav.questionsAria')}>
       {states.map((state, idx) => (
         <button
           key={idx}
@@ -37,7 +39,7 @@ export function QuestionNavigator({ states, current, onJump }: QuestionNavigator
           }}
           type="button"
           onClick={() => onJump(idx)}
-          aria-label={`Savol ${idx + 1}`}
+          aria-label={t('common.questionN', { n: idx + 1 })}
           aria-current={idx === current ? 'step' : undefined}
           className={`w-9 h-9 rounded-[10px] text-[13px] font-semibold tnum shrink-0 flex items-center justify-center cursor-pointer select-none transition-all focus-ring ${cellStyles[state]} ${
             idx === current ? 'shadow-[inset_0_0_0_2px_#2563EB]' : ''

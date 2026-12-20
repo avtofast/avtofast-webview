@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { CalendarCheck, Check, FileCheck, ListChecks, Target } from 'lucide-react';
 import type { Dashboard, TopicSummary } from '@/types';
 import { Card, IconTile, ProgressBar, Segmented, Skeleton } from '@/components/ui/Surface';
+import { formatDayMonth, useT } from '@/i18n';
+import { DAILY, DAILY_KEY } from '@/lib/goal';
 
 // How long the work still ahead takes, in minutes. A 20-question test is
 // about 30 seconds a question plus reading the explanations of the misses;
@@ -16,13 +18,7 @@ const MINUTES_PER_MOCK = 25;
 // few times in a row is what shows the learner is ready.
 const MOCKS_TO_BE_READY = 3;
 
-const DAILY_OPTIONS = [15, 30, 60] as const;
-const DAILY_KEY = 'avtofast_daily_minutes';
-
-function formatDate(date: Date): string {
-  const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
-  return `${date.getDate()}-${months[date.getMonth()]}`;
-}
+const DAILY_OPTIONS = DAILY.map((d) => Number(d.id));
 
 interface ReadinessPlanProps {
   dashboard: Dashboard | null;
@@ -32,6 +28,7 @@ interface ReadinessPlanProps {
 // The learner's road to exam day: what is left, in the order the app will
 // walk them through it, and when they reach the end at the pace they choose.
 export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
+  const { t, rich, lang } = useT();
   const [daily, setDaily] = useState<number>(30);
 
   useEffect(() => {
@@ -39,7 +36,7 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
       const saved = Number(localStorage.getItem(DAILY_KEY));
       // Read after mount: the server render has no storage.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (DAILY_OPTIONS.includes(saved as (typeof DAILY_OPTIONS)[number])) setDaily(saved);
+      if (DAILY_OPTIONS.includes(saved)) setDaily(saved);
     } catch {
       // storage unavailable: keep the default
     }
@@ -76,25 +73,22 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
   const steps = [
     {
       icon: ListChecks,
-      title: 'Barcha mavzular bo\'yicha testlar',
-      detail: `${totalQuestions} ta savol · ${doneTests}/${totalTests} test`,
+      title: t('plan.stepTests'),
+      detail: `${t('unit.qTa', { n: totalQuestions })} · ${t('unit.testsFraction', { done: doneTests, total: totalTests })}`,
       done: totalTests > 0 && testsLeft === 0,
       progress: totalTests > 0 ? doneTests / totalTests : 0,
     },
     {
       icon: Target,
-      title: 'Xatolarni takrorlash',
-      detail:
-        dashboard.dueMistakeCount > 0
-          ? `${dashboard.dueMistakeCount} ta savol takrorlashni kutmoqda`
-          : "Xato qilingan savollar keyingi kuni shu yerga qaytadi",
+      title: t('profile.mistakes'),
+      detail: dashboard.dueMistakeCount > 0 ? t('plan.mistakesWaiting', { n: dashboard.dueMistakeCount }) : t('plan.mistakesNone'),
       done: dashboard.dueMistakeCount === 0 && doneTests > 0,
       progress: dashboard.dueMistakeCount === 0 && doneTests > 0 ? 1 : 0,
     },
     {
       icon: FileCheck,
-      title: `${MOCKS_TO_BE_READY} ta imtihon sinovi`,
-      detail: `${mocksDone}/${MOCKS_TO_BE_READY} topshirildi`,
+      title: t('plan.mocks', { n: MOCKS_TO_BE_READY }),
+      detail: t('plan.mocksDone', { done: mocksDone, n: MOCKS_TO_BE_READY }),
       done: mocksLeft === 0,
       progress: mocksDone / MOCKS_TO_BE_READY,
     },
@@ -106,16 +100,14 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
         <div className="flex items-start gap-3">
           <IconTile icon={CalendarCheck} color="#2563EB" size={44} />
           <div>
-            <span className="type-label text-muted">Tayyorgarlik rejasi</span>
+            <span className="type-label text-muted">{t('plan.label')}</span>
             {minutesLeft === 0 ? (
-              <h3 className="type-h2 text-ink mt-1">Imtihonga tayyorsiz!</h3>
+              <h3 className="type-h2 text-ink mt-1">{t('plan.ready')}</h3>
             ) : (
               <>
-                <h3 className="type-h2 text-ink mt-1">
-                  Taxminan <span className="tnum">{daysLeft}</span> kunda tayyor
-                </h3>
+                <h3 className="type-h2 text-ink mt-1">{rich('plan.days', { n: <span className="tnum">{daysLeft}</span> }, daysLeft)}</h3>
                 <p className="type-caption text-muted mt-0.5">
-                  {formatDate(readyOn)} gacha · jami ~{hoursLeft} soat mashg&apos;ulot
+                  {t('plan.until', { date: formatDayMonth(readyOn, lang), hours: lang === 'ru' ? String(hoursLeft).replace('.', ',') : hoursLeft })}
                 </p>
               </>
             )}
@@ -123,12 +115,12 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
         </div>
 
         <div className="flex items-center gap-2 sm:flex-col sm:items-end">
-          <span className="type-label text-muted">Kuniga</span>
+          <span className="type-label text-muted">{t('plan.perDay')}</span>
           <Segmented
-            label="Kunlik vaqt"
+            label={t('goal.dailyAria')}
             value={String(daily)}
             onChange={(v) => choose(Number(v))}
-            options={DAILY_OPTIONS.map((m) => ({ id: String(m), label: m === 60 ? '1 soat' : `${m} daq` }))}
+            options={DAILY.map((d) => ({ id: d.id, label: t(`goal.daily.${d.id}`) }))}
           />
         </div>
       </div>
@@ -164,7 +156,7 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
       </ol>
 
       <p className="text-[12px] leading-4 text-faint">
-        Taxminiy hisob: bitta test ~{MINUTES_PER_TEST} daqiqa, imtihon sinovi {MINUTES_PER_MOCK} daqiqa. Har bir ishlangan test bilan reja yangilanadi.
+        {t('plan.footnote', { test: MINUTES_PER_TEST, mock: MINUTES_PER_MOCK })}
       </p>
     </Card>
   );

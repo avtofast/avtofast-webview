@@ -4,9 +4,11 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { TelegramProvider } from '@/context/TelegramContext';
 import { AppProvider } from '@/context/AppContext';
+import { LanguageProvider } from '@/i18n';
 
 const inter = Inter({
-  subsets: ['latin'],
+  // Cyrillic for Russian; cyrillic-ext for Uzbek Cyrillic (ў, қ, ғ, ҳ).
+  subsets: ['latin', 'cyrillic', 'cyrillic-ext'],
   variable: '--font-inter',
   display: 'swap',
 });
@@ -45,7 +47,8 @@ export default function RootLayout({
 }) {
   return (
     // Telegram's script writes viewport CSS variables onto <html> before
-    // React hydrates; that difference is expected, not a bug.
+    // React hydrates; that difference is expected, not a bug. lang is set to
+    // the learner's language on the client (LanguageProvider).
     <html lang="uz" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <Script
@@ -55,9 +58,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <TelegramProvider>
-          <AppProvider>
-            {children}
-          </AppProvider>
+          <LanguageProvider>
+            <AppProvider>{children}</AppProvider>
+          </LanguageProvider>
         </TelegramProvider>
       </body>
     </html>

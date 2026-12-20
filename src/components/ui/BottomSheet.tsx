@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTelegram } from '@/context/TelegramContext';
+import { useT } from '@/i18n';
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export function BottomSheet({
   className = '',
 }: BottomSheetProps) {
   const { haptic } = useTelegram();
+  const { t } = useT();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,7 +71,7 @@ export function BottomSheet({
       aria-modal="true"
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
     >
-      <button type="button" aria-label="Yopish" tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/50 animate-fade-in cursor-default" />
+      <button type="button" aria-label={t('common.close')} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/50 animate-fade-in cursor-default" />
       <div
         className={`relative w-full max-h-[88dvh] flex flex-col bg-canvas rounded-t-sheet shadow-sheet animate-sheet-up ${
           dialogOnWide ? 'md:max-w-xl md:rounded-sheet md:animate-rise-in' : ''
@@ -82,7 +84,7 @@ export function BottomSheet({
           <button
             type="button"
             onClick={close}
-            aria-label="Yopish"
+            aria-label={t('common.close')}
             className="-mr-2 w-10 h-10 rounded-full flex items-center justify-center text-muted hover:bg-surface-2 pressable focus-ring cursor-pointer"
           >
             <X className="w-5 h-5" />
