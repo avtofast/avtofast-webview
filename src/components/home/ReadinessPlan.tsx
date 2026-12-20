@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarCheck, Check, FileCheck, ListChecks, Target } from 'lucide-react';
 import type { Dashboard, TopicSummary } from '@/types';
+import { Card, IconTile, ProgressBar, Segmented, Skeleton } from '@/components/ui/Surface';
 
 // How long the work still ahead takes, in minutes. A 20-question test is
 // about 30 seconds a question plus reading the explanations of the misses;
@@ -54,7 +55,7 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
   };
 
   if (!dashboard || !topics) {
-    return <div className="h-64 rounded-[28px] bg-slate-200/60 dark:bg-slate-800/60 animate-pulse" />;
+    return <Skeleton className="h-72" />;
   }
 
   const studied = topics.filter((t) => t.questionCount > 0);
@@ -100,87 +101,71 @@ export function ReadinessPlan({ dashboard, topics }: ReadinessPlanProps) {
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-800/90 rounded-[28px] p-5 sm:p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col gap-5">
+    <Card as="section" className="flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-[#2563EB] flex items-center justify-center shrink-0">
-            <CalendarCheck className="w-5 h-5" />
-          </div>
+          <IconTile icon={CalendarCheck} color="#2563EB" size={44} />
           <div>
-            <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Tayyorgarlik rejasi</span>
+            <span className="type-label text-muted">Tayyorgarlik rejasi</span>
             {minutesLeft === 0 ? (
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">Imtihonga tayyorsiz!</h3>
+              <h3 className="type-h2 text-ink mt-1">Imtihonga tayyorsiz!</h3>
             ) : (
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                Taxminan {daysLeft} kunda tayyor
-                <span className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+              <>
+                <h3 className="type-h2 text-ink mt-1">
+                  Taxminan <span className="tnum">{daysLeft}</span> kunda tayyor
+                </h3>
+                <p className="type-caption text-muted mt-0.5">
                   {formatDate(readyOn)} gacha · jami ~{hoursLeft} soat mashg&apos;ulot
-                </span>
-              </h3>
+                </p>
+              </>
             )}
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Kuniga</span>
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900/60" role="radiogroup" aria-label="Kunlik vaqt">
-            {DAILY_OPTIONS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={daily === m}
-                onClick={() => choose(m)}
-                className={`px-3 h-8 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                  daily === m
-                    ? 'bg-white dark:bg-slate-700 text-[#2563EB] dark:text-blue-300 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {m === 60 ? '1 soat' : `${m} daq`}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-2 sm:flex-col sm:items-end">
+          <span className="type-label text-muted">Kuniga</span>
+          <Segmented
+            label="Kunlik vaqt"
+            value={String(daily)}
+            onChange={(v) => choose(Number(v))}
+            options={DAILY_OPTIONS.map((m) => ({ id: String(m), label: m === 60 ? '1 soat' : `${m} daq` }))}
+          />
         </div>
       </div>
 
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col">
         {steps.map((step, i) => {
           const Icon = step.icon;
+          const last = i === steps.length - 1;
           return (
-            <li key={step.title} className="flex items-center gap-3">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-black ${
-                  step.done
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
-                }`}
-              >
-                {step.done ? <Check className="w-4 h-4" /> : i + 1}
+            <li key={step.title} className="flex gap-3.5">
+              {/* A connected timeline: done steps fill in green. */}
+              <div className="flex flex-col items-center">
+                <span
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-[13px] font-semibold tnum ${
+                    step.done ? 'bg-success text-white' : 'bg-surface-2 text-body'
+                  }`}
+                >
+                  {step.done ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}
+                </span>
+                {!last && <span className={`w-0.5 flex-1 my-1 rounded-full ${step.done ? 'bg-success-line' : 'bg-line'}`} />}
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white truncate">
-                    <Icon className="w-4 h-4 text-slate-400 shrink-0" />
-                    {step.title}
-                  </span>
+              <div className={`flex-1 min-w-0 ${last ? '' : 'pb-5'}`}>
+                <div className="flex items-center gap-1.5 type-title text-ink pt-1">
+                  <Icon className="w-4 h-4 text-muted shrink-0" />
+                  <span className="truncate">{step.title}</span>
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{step.detail}</div>
-                <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden mt-1.5">
-                  <div
-                    className={`h-full rounded-full ${step.done ? 'bg-emerald-500' : 'bg-[#2563EB]'}`}
-                    style={{ width: `${Math.round(step.progress * 100)}%` }}
-                  />
-                </div>
+                <div className="type-caption text-muted mt-0.5">{step.detail}</div>
+                <ProgressBar value={Math.round(step.progress * 100)} tone={step.done ? 'success' : 'brand'} size="sm" className="mt-2" />
               </div>
             </li>
           );
         })}
       </ol>
 
-      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+      <p className="text-[12px] leading-4 text-faint">
         Taxminiy hisob: bitta test ~{MINUTES_PER_TEST} daqiqa, imtihon sinovi {MINUTES_PER_MOCK} daqiqa. Har bir ishlangan test bilan reja yangilanadi.
       </p>
-    </div>
+    </Card>
   );
 }

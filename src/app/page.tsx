@@ -12,9 +12,10 @@ import { AIComingSoonScreen } from '@/components/screens/AIComingSoonScreen';
 import { MockExamScreen } from '@/components/screens/MockExamScreen';
 import { ProfileScreen } from '@/components/screens/ProfileScreen';
 import { PracticeScreen } from '@/components/screens/PracticeScreen';
+import { SignDrillScreen } from '@/components/screens/SignDrillScreen';
 
 export default function Page() {
-  const { activeTab, practiceRequest } = useApp();
+  const { activeTab, practiceRequest, signDrill } = useApp();
 
   return (
     <DeviceWrapper>
@@ -34,7 +35,9 @@ export default function Page() {
           it returns the learner exactly where they were. */}
       {practiceRequest && <PracticeScreen />}
 
-      {!practiceRequest && <BottomNavigation />}
+      {signDrill && !practiceRequest && <SignDrillScreen />}
+
+      {!practiceRequest && !signDrill && <BottomNavigation />}
     </DeviceWrapper>
   );
 }

@@ -1,132 +1,137 @@
 'use client';
 
 import React from 'react';
-import { Moon, Sun, Flame, User } from 'lucide-react';
+import { Brain, CircleCheck, Flame, Moon, Star, Target, Trophy, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
-import { ProgressRing } from '@/components/ui/ProgressRing';
+import { useSignDrillStats } from '@/hooks/useSignDrillStats';
+import { Page } from '@/components/common/DeviceWrapper';
+import { Badge, BigStat, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, StatStrip } from '@/components/ui/Surface';
 
 export function ProfileScreen() {
-  const { dashboard, isDarkMode, toggleDarkMode } = useApp();
+  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast } = useApp();
   const { user, isTelegram } = useTelegram();
-    return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 pb-28 md:pb-12 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
-      {/* User Header Profile Card */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-[28px] p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#2563EB] to-indigo-500 text-white font-black text-xl flex items-center justify-center shadow-md shadow-blue-500/20">
-            {user?.first_name ? user.first_name[0].toUpperCase() : <User className="w-6 h-6" />}
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
-              {[user?.first_name, user?.last_name].filter(Boolean).join(' ') || "Avtofast o'quvchisi"}
-            </h2>
-            {user?.username && <p className="text-xs text-slate-400 font-medium">@{user.username}</p>}
-            <div className="flex items-center gap-1.5 mt-1.5">
-              {isTelegram && (
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
-                  Telegram WebApp
-                </span>
-              )}
-            </div>
+  const signs = useSignDrillStats();
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || "Avtofast o'quvchisi";
+  const score = dashboard?.readinessScore ?? 0;
+
+  return (
+    <Page width="max-w-2xl">
+      {/* Identity */}
+      <div className="flex items-center gap-4">
+        <span className="w-16 h-16 rounded-full bg-brand text-white text-[26px] font-semibold flex items-center justify-center shrink-0">
+          {user?.first_name ? user.first_name[0].toUpperCase() : <User className="w-7 h-7" />}
+        </span>
+        <div className="min-w-0">
+          <h1 className="type-h1 text-ink truncate">{name}</h1>
+          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+            {user?.username && <span className="type-caption text-muted">@{user.username}</span>}
+            {dashboard && <Badge tone="brand" icon={<Star className="w-3 h-3 fill-current" />}>{dashboard.level}-daraja · {dashboard.xp} XP</Badge>}
+            {isTelegram && <Badge>Telegram</Badge>}
           </div>
         </div>
+      </div>
 
-        {/* Readiness Circular Score */}
-        <div className="flex flex-col items-center">
-          <ProgressRing
-            progress={dashboard?.readinessScore ?? 0}
-            size={56}
-            strokeWidth={5}
-            color="#2563EB"
-            textSize="text-xs font-black"
+      {/* Readiness — the one number that matters */}
+      <Card float className="flex flex-col gap-5 !p-5 sm:!p-6">
+        <BigStat
+          label="Imtihonga tayyorlik"
+          value={
+            dashboard ? (
+              <>
+                {score}
+                <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
+              </>
+            ) : (
+              '—'
+            )
+          }
+          caption={score >= 90 ? 'Haqiqiy imtihonga tayyorsiz' : "Mavzularni tugatib, 3 ta sinov imtihonini topshiring"}
+        />
+        <ProgressBar value={score} tone={score >= 90 ? 'success' : 'brand'} />
+        <div className="pt-4 border-t border-line">
+          <StatStrip
+            items={[
+              { label: 'Aniqlik', value: dashboard ? `${dashboard.accuracyPercent}%` : '—' },
+              {
+                label: 'Seriya',
+                value: (
+                  <span className="inline-flex items-center gap-1">
+                    <Flame className={`w-[18px] h-[18px] ${dashboard?.streakDays ? 'text-streak fill-streak' : 'text-faint'}`} />
+                    {dashboard?.streakDays ?? 0}
+                  </span>
+                ),
+              },
+              { label: 'Imtihonlar', value: dashboard?.completedMockExams ?? '—' },
+            ]}
           />
-          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-1">
-            Tayyorgarlik
-          </span>
         </div>
-      </div>
+      </Card>
 
-      {/* Meaningful Key Metrics Grid - No Clutter */}
-      <div className="grid grid-cols-3 gap-3">
-        {/* Questions Solved */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-[20px] p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col items-center text-center">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-            Daraja
-          </span>
-          <span className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-            {dashboard?.level ?? '—'}
-          </span>
-          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-            {dashboard ? `${dashboard.xp} XP` : ''}
-          </span>
-        </div>
+      {/* Learning */}
+      <section>
+        <SectionHeader title="O'rganish" />
+        <ListGroup>
+          <Row
+            leading={<IconTile icon={Brain} color="#2563EB" />}
+            title="Yo'l belgilari"
+            subtitle={signs ? `${signs.learned} / ${signs.total} ta belgi o'rganildi` : 'Yuklanmoqda…'}
+            trailing={signs && signs.due > 0 ? <Badge tone="warning">{signs.due} takrorlash</Badge> : undefined}
+            chevron
+            onClick={() => startSignDrill()}
+          />
+          <Row
+            leading={<IconTile icon={Target} color="#DC2626" />}
+            title="Xatolarni takrorlash"
+            subtitle={dashboard?.dueMistakeCount ? `${dashboard.dueMistakeCount} ta savol kutmoqda` : "Hozircha takrorlanadigan xato yo'q"}
+            chevron
+            onClick={() =>
+              dashboard?.dueMistakeCount
+                ? startPractice({ kind: 'mistakes' })
+                : showToast("Xato qilingan savollar ertasi kuni shu yerda paydo bo'ladi.")
+            }
+          />
+          <Row
+            leading={<IconTile icon={dashboard && dashboard.dailyGoal.completed >= dashboard.dailyGoal.target ? CircleCheck : Trophy} color="#16A34A" />}
+            title="Bugungi maqsad"
+            subtitle={dashboard ? `${dashboard.dailyGoal.target} ta savol ishlash` : '—'}
+            trailing={
+              dashboard ? (
+                <span className="type-title text-ink tnum shrink-0">
+                  {dashboard.dailyGoal.completed}
+                  <span className="text-muted">/{dashboard.dailyGoal.target}</span>
+                </span>
+              ) : undefined
+            }
+          />
+        </ListGroup>
+      </section>
 
-        {/* Accuracy */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-[20px] p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col items-center text-center">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-            Aniqlik
-          </span>
-          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-            {dashboard ? `${dashboard.accuracyPercent}%` : '—'}
-          </span>
-          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-            to&apos;g&apos;ri javob
-          </span>
-        </div>
-
-        {/* Study Streak */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-[20px] p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col items-center text-center">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-            Seriya
-          </span>
-          <div className="flex items-center gap-1 mt-0.5">
-            <Flame className="w-5 h-5 text-orange-500 fill-orange-500" />
-            <span className="text-xl font-black text-slate-900 dark:text-white">
-              {dashboard?.streakDays ?? 0}
-            </span>
-          </div>
-          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-            kun ketma-ket
-          </span>
-        </div>
-      </div>
-
-      {/* Settings List */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 divide-y divide-slate-100 dark:divide-slate-700/60 shadow-sm overflow-hidden">
-        {/* Dark Mode Toggle */}
-        <div
-          onClick={toggleDarkMode}
-          className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-            </div>
-            <div>
-              <span className="text-sm font-bold text-slate-900 dark:text-white block">
-                Tungi rejim (Dark mode)
+      {/* Settings */}
+      <section>
+        <SectionHeader title="Sozlamalar" />
+        <ListGroup>
+          <Row
+            leading={<IconTile icon={Moon} />}
+            title="Tungi rejim"
+            subtitle={isDarkMode ? 'Yoqilgan' : "O'chirilgan"}
+            onClick={toggleDarkMode}
+            trailing={
+              <span
+                role="switch"
+                aria-checked={isDarkMode}
+                className={`w-[51px] h-[31px] rounded-full p-0.5 transition-colors duration-200 shrink-0 ${isDarkMode ? 'bg-success' : 'bg-surface-3'}`}
+              >
+                <span
+                  className={`block w-[27px] h-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out-soft ${
+                    isDarkMode ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
               </span>
-              <span className="text-xs text-slate-400">
-                {isDarkMode ? 'Faollashtirilgan' : "O'chirilgan"}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${
-              isDarkMode ? 'bg-[#2563EB]' : 'bg-slate-200 dark:bg-slate-700'
-            }`}
-          >
-            <div
-              className={`w-5 h-5 rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm ${
-                isDarkMode ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </div>
-        </div>
-
-      </div>
-    </div>
+            }
+          />
+        </ListGroup>
+      </section>
+    </Page>
   );
 }

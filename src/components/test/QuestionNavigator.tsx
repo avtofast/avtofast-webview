@@ -11,10 +11,10 @@ interface QuestionNavigatorProps {
 }
 
 const cellStyles: Record<NavCellState, string> = {
-  empty: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
-  answered: 'bg-blue-100 dark:bg-blue-900/60 text-[#2563EB] dark:text-blue-200',
-  correct: 'bg-emerald-500 text-white',
-  wrong: 'bg-red-500 text-white',
+  empty: 'bg-surface-2 text-body',
+  answered: 'bg-brand-tint text-brand-text',
+  correct: 'bg-success-tint text-success-text',
+  wrong: 'bg-danger-tint text-danger-text',
 };
 
 // The row of question numbers under the header. It scrolls itself so the
@@ -28,7 +28,7 @@ export function QuestionNavigator({ states, current, onJump }: QuestionNavigator
   }, [current]);
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 -mx-1.5">
+    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1" role="navigation" aria-label="Savollar">
       {states.map((state, idx) => (
         <button
           key={idx}
@@ -39,12 +39,9 @@ export function QuestionNavigator({ states, current, onJump }: QuestionNavigator
           onClick={() => onJump(idx)}
           aria-label={`Savol ${idx + 1}`}
           aria-current={idx === current ? 'step' : undefined}
-          className={`
-            w-9 h-9 rounded-xl text-sm font-extrabold shrink-0 flex items-center justify-center
-            transition-all cursor-pointer select-none
-            ${cellStyles[state]}
-            ${idx === current ? 'ring-2 ring-offset-2 ring-[#2563EB] ring-offset-white dark:ring-offset-slate-900' : ''}
-          `}
+          className={`w-9 h-9 rounded-[10px] text-[13px] font-semibold tnum shrink-0 flex items-center justify-center cursor-pointer select-none transition-all focus-ring ${cellStyles[state]} ${
+            idx === current ? 'shadow-[inset_0_0_0_2px_#2563EB]' : ''
+          }`}
         >
           {idx + 1}
         </button>

@@ -2,42 +2,233 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Avtofast design tokens — see DESIGN.md at the repo root.
+ *
+ * Raw values live on :root / .dark so the theme can flip at runtime; the
+ * @theme block maps them onto Tailwind utilities (bg-canvas, text-ink,
+ * border-line, shadow-card, rounded-card, …). Screens use these names only —
+ * never a raw hex or a slate-* class — so light and dark stay in step.
+ */
+
 :root {
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-primary-light: #EFF6FF;
-  --color-primary-subtle: #DBEAFE;
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-hover: #F1F5F9;
-  --color-border: #E2E8F0;
-  --color-text-primary: #0F172A;
-  --color-text-secondary: #64748B;
-  --color-text-muted: #94A3B8;
-  --color-success: #16A34A;
-  --color-success-bg: #DCFCE7;
-  --color-danger: #DC2626;
-  --color-danger-bg: #FEE2E2;
+  /* Surfaces (Oura's calm canvas, white cards) */
+  --canvas: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #efeeea;
+  --surface-3: #e7e6e1;
+  --frost: rgba(246, 246, 243, 0.8);
+
+  /* Hairlines (Linear / Apple) */
+  --line: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.14);
+
+  /* Text tiers */
+  --ink: #0f172a;
+  --body: #334155;
+  --muted: #64748b;
+  --faint: #94a3b8;
+
+  /* Brand: one accent */
+  --brand-text: #2563eb;
+  --brand-tint: #eff4ff;
+
+  /* Status: solid / text / tint / line (Wise's deep + pale pairs) */
+  --success-text: #15803d;
+  --success-tint: #f0fdf4;
+  --success-line: #86efac;
+  --danger-text: #b91c1c;
+  --danger-tint: #fef2f2;
+  --danger-line: #fca5a5;
+  --warning-text: #b45309;
+  --warning-tint: #fffbeb;
+  --warning-line: #fcd34d;
+
+  /* Elevation (Airbnb's single soft tier, slate-tinted) */
+  --sh-1: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --sh-2: 0 0 0 1px rgba(15, 23, 42, 0.03), 0 2px 6px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.08);
+  --sh-sheet: 0 -8px 30px rgba(15, 23, 42, 0.12);
+  --ring-track: #e7e6e1;
 }
 
 .dark {
-  --color-background: #0B0F19;
-  --color-surface: #1E293B;
-  --color-surface-hover: #334155;
-  --color-border: #334155;
-  --color-text-primary: #F8FAFC;
-  --color-text-secondary: #94A3B8;
-  --color-text-muted: #64748B;
-  --color-primary-light: #1E3A8A;
-  --color-primary-subtle: #1E293B;
-  --color-success-bg: #064E3B;
-  --color-danger-bg: #7F1D1D;
+  /* Linear's surface ladder: depth from lift + hairline, not shadow */
+  --canvas: #0b0d12;
+  --surface: #13161c;
+  --surface-2: #1a1e25;
+  --surface-3: #22262e;
+  --frost: rgba(11, 13, 18, 0.78);
+
+  --line: #262a33;
+  --line-strong: #353a45;
+
+  --ink: #f4f6f8;
+  --body: #c9d0da;
+  --muted: #8a93a1;
+  --faint: #5f6773;
+
+  --brand-text: #60a5fa;
+  --brand-tint: rgba(59, 130, 246, 0.14);
+
+  --success-text: #4ade80;
+  --success-tint: rgba(34, 197, 94, 0.12);
+  --success-line: rgba(74, 222, 128, 0.45);
+  --danger-text: #f87171;
+  --danger-tint: rgba(248, 113, 113, 0.12);
+  --danger-line: rgba(248, 113, 113, 0.45);
+  --warning-text: #fbbf24;
+  --warning-tint: rgba(251, 191, 36, 0.12);
+  --warning-line: rgba(251, 191, 36, 0.45);
+
+  --sh-1: 0 0 0 1px #262a33, inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --sh-2: 0 0 0 1px #2c313b, inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --sh-sheet: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  --ring-track: #22262e;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-frost: var(--frost);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-brand: #2563eb;
+  --color-brand-press: #1d4ed8;
+  --color-brand-text: var(--brand-text);
+  --color-brand-tint: var(--brand-tint);
+
+  --color-success: #16a34a;
+  --color-success-text: var(--success-text);
+  --color-success-tint: var(--success-tint);
+  --color-success-line: var(--success-line);
+  --color-danger: #dc2626;
+  --color-danger-text: var(--danger-text);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-line: var(--danger-line);
+  --color-warning: #d97706;
+  --color-warning-text: var(--warning-text);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-line: var(--warning-line);
+  --color-streak: #f97316;
+
+  --shadow-card: var(--sh-1);
+  --shadow-float: var(--sh-2);
+  --shadow-sheet: var(--sh-sheet);
+
+  --radius-input: 10px;
+  --radius-btn: 14px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Type scale — Inter with tracking that tightens as size grows (Linear),
+   600 for headings (Apple / Linear resist 800+), one oversized number per
+   screen (Wise / Airbnb). */
+@utility type-number {
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-display {
+  font-size: 28px;
+  line-height: 1.14;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+@utility type-h1 {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+@utility type-h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.25px;
+}
+@utility type-title {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.15px;
+}
+@utility type-question {
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 550;
+  letter-spacing: -0.15px;
+}
+@utility type-body {
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: -0.05px;
+}
+@utility type-caption {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 450;
+}
+@utility type-label {
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Press feedback (Apple): every tappable thing shrinks a touch. */
+@utility pressable {
+  transition:
+    transform 120ms var(--ease-out-soft),
+    background-color 150ms var(--ease-out-soft),
+    box-shadow 150ms var(--ease-out-soft),
+    color 150ms var(--ease-out-soft),
+    border-color 150ms var(--ease-out-soft);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid color-mix(in srgb, #2563eb 55%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+html {
+  background-color: var(--canvas);
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background-color: var(--color-background);
-  color: var(--color-text-primary);
-  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
@@ -45,52 +236,26 @@ body {
   overscroll-behavior: none;
 }
 
-/* Telegram / Mobile Webview Safe Area Padding */
+/* Reading text (explanations, rule wording) may be selected and copied. */
+.selectable {
+  user-select: text;
+}
+
+/* Telegram / mobile WebView safe areas */
 .safe-bottom {
-  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
 }
-
 .safe-top {
-  padding-top: max(12px, env(safe-area-inset-top, 12px));
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Custom rounded 24px cards as specified in prompt */
-.card-24 {
-  border-radius: 24px;
+/* Frosted bars (Apple's sticky bar) */
+.frost {
+  background-color: var(--frost);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
 }
 
-/* Audio waveform bounce animation */
-@keyframes wave-bounce {
-  0%, 100% {
-    transform: scaleY(0.2);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-.animate-wave-1 {
-  animation: wave-bounce 1.2s ease-in-out infinite;
-}
-.animate-wave-2 {
-  animation: wave-bounce 0.9s ease-in-out infinite 0.15s;
-}
-.animate-wave-3 {
-  animation: wave-bounce 1.4s ease-in-out infinite 0.3s;
-}
-.animate-wave-4 {
-  animation: wave-bounce 0.8s ease-in-out infinite 0.45s;
-}
-.animate-wave-5 {
-  animation: wave-bounce 1.1s ease-in-out infinite 0.2s;
-}
-
-/* Smooth transitions */
-.transition-smooth {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Scrollbar hiding for horizontal carousels */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -99,7 +264,7 @@ body {
   scrollbar-width: none;
 }
 
-/* Bottom sheet entrance (explanation sheet on phones and in Telegram) */
+/* Motion */
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
@@ -116,15 +281,74 @@ body {
     opacity: 1;
   }
 }
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
 .animate-sheet-up {
-  animation: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: sheet-up 320ms var(--ease-sheet);
 }
 .animate-fade-in {
-  animation: fade-in 0.2s ease-out;
+  animation: fade-in 200ms ease-out;
+}
+.animate-rise-in {
+  animation: rise-in 260ms var(--ease-out-soft) both;
+}
+.animate-pop {
+  animation: pop 260ms var(--ease-out-soft);
+}
+.animate-shake {
+  animation: shake 240ms var(--ease-out-soft);
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-up,
-  .animate-fade-in {
+  .animate-fade-in,
+  .animate-rise-in,
+  .animate-pop,
+  .animate-shake,
+  .skeleton {
     animation: none;
   }
 }

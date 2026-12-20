@@ -15,20 +15,23 @@ interface OptionButtonProps {
   onClick: () => void;
 }
 
+// White row on a 1px hairline; the state shows as a 2px inner ring so the
+// layout never shifts. Blue only means "your pick" — right and wrong are
+// green and red, never the brand colour (Wise).
 const containerStyles: Record<OptionState, string> = {
-  idle: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 hover:border-blue-400 dark:hover:border-blue-500',
-  selected: 'bg-blue-50 dark:bg-blue-950/50 border-[#2563EB] text-slate-900 dark:text-white',
-  correct: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-950 dark:text-emerald-50',
-  wrong: 'bg-red-50 dark:bg-red-950/40 border-red-500 text-red-950 dark:text-red-50',
-  dimmed: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-500',
+  idle: 'bg-surface text-ink shadow-card enabled:hover:shadow-[0_0_0_1.5px_var(--line-strong)]',
+  selected: 'bg-brand-tint text-ink shadow-[inset_0_0_0_2px_#2563EB]',
+  correct: 'bg-success-tint text-ink shadow-[inset_0_0_0_2px_var(--success-line)] animate-pop',
+  wrong: 'bg-danger-tint text-ink shadow-[inset_0_0_0_2px_var(--danger-line)] animate-shake',
+  dimmed: 'bg-surface text-muted shadow-card opacity-70',
 };
 
 const badgeStyles: Record<OptionState, string> = {
-  idle: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
-  selected: 'bg-[#2563EB] text-white',
-  correct: 'bg-emerald-500 text-white',
-  wrong: 'bg-red-500 text-white',
-  dimmed: 'bg-slate-100 dark:bg-slate-800 text-slate-400',
+  idle: 'bg-surface-2 text-body',
+  selected: 'bg-brand text-white',
+  correct: 'bg-success text-white',
+  wrong: 'bg-danger text-white',
+  dimmed: 'bg-surface-2 text-faint',
 };
 
 export function OptionButton({ index, text, state, disabled, onClick }: OptionButtonProps) {
@@ -40,25 +43,13 @@ export function OptionButton({ index, text, state, disabled, onClick }: OptionBu
       onClick={onClick}
       disabled={disabled}
       aria-pressed={state === 'selected'}
-      className={`
-        w-full min-h-[56px] px-3.5 py-3 rounded-2xl border-2 text-left
-        flex items-center gap-3 transition-colors duration-150 select-none
-        disabled:cursor-default enabled:cursor-pointer enabled:active:scale-[0.99]
-        ${containerStyles[state]}
-      `}
+      aria-keyshortcuts={String(index + 1)}
+      className={`w-full min-h-14 px-3.5 py-3 rounded-btn text-left flex items-center gap-3 select-none focus-ring pressable disabled:cursor-default enabled:cursor-pointer ${containerStyles[state]}`}
     >
-      <span
-        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-sm font-black ${badgeStyles[state]}`}
-      >
-        {state === 'correct' ? (
-          <Check className="w-5 h-5 stroke-[3]" />
-        ) : state === 'wrong' ? (
-          <X className="w-5 h-5 stroke-[3]" />
-        ) : (
-          letter
-        )}
+      <span className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 text-[14px] font-semibold tnum transition-colors ${badgeStyles[state]}`}>
+        {state === 'correct' ? <Check className="w-[18px] h-[18px]" strokeWidth={3} /> : state === 'wrong' ? <X className="w-[18px] h-[18px]" strokeWidth={3} /> : letter}
       </span>
-      <span className="flex-1 text-[15px] leading-snug font-medium">{text}</span>
+      <span className="flex-1 text-[15px] leading-[1.45] font-medium tracking-[-0.1px]">{text}</span>
     </button>
   );
 }

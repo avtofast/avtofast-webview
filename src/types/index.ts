@@ -47,6 +47,32 @@ export interface TopicSummary {
   dueMistakes: number;
 }
 
+// One exam ticket ("bilet", GET /tickets): a fixed set of questions across
+// topics, numbered as on Prepdrive and at the exam centres.
+export interface Ticket {
+  number: number;
+  questionCount: number;
+  attempts: number;
+  bestCorrect?: number;
+  lastAttemptAt?: string;
+}
+
+// A road sign of the reference (GET /road-signs). Description is the Rules'
+// appendix 1 wording for it, verbatim, paragraph by paragraph.
+export interface RoadSign {
+  code: string;
+  title: string;
+  imageUrl: string;
+  description: string[];
+  questionCount: number;
+}
+
+export interface RoadSignGroup {
+  key: string;
+  title: string;
+  signs: RoadSign[];
+}
+
 // One numbered test inside a topic (GET /topics/:category/tests).
 export interface TopicTest {
   index: number;
@@ -84,6 +110,8 @@ export type PracticeRequest =
   | { kind: 'topic_test'; category: string; testIndex: number }
   | { kind: 'mistakes'; category?: string }
   | { kind: 'random'; category?: string }
+  | { kind: 'ticket'; ticketNumber: number }
+  | { kind: 'sign'; code: string; title: string }
   | { kind: 'retry'; questions: Question[] };
 
 export interface PracticeSession {
@@ -98,6 +126,12 @@ export interface PracticeAnswerResult {
   correctChoiceId: string;
   explanation: string;
   reference: string;
+}
+
+export interface ExamRules {
+  questionCount: number;
+  durationSeconds: number;
+  passCorrectCount: number;
 }
 
 export interface MockExamSession {

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { ArrowLeft, ArrowRight, Clock, FileCheck, LoaderCircle, RotateCcw, ShieldCheck, Trophy, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock, EyeOff, FileCheck, LoaderCircle, Play, RotateCcw, Shuffle, Trophy, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { api } from '@/services/api';
@@ -13,7 +13,10 @@ import { OptionButton, OptionState, optionLetter } from '@/components/test/Optio
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback } from '@/components/test/ExplanationCard';
 import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
-import type { MockExamResult, MockExamSession } from '@/types';
+import { Page } from '@/components/common/DeviceWrapper';
+import { Button, IconButton } from '@/components/ui/Button';
+import { Badge, BigStat, Card, IconTile, ListGroup, Notice, PageHeader, ProgressBar, Row, SectionHeader } from '@/components/ui/Surface';
+import type { ExamRules, MockExamResult, MockExamSession, Question } from '@/types';
 
 type Phase = 'intro' | 'loading' | 'running' | 'submitting' | 'result';
 
@@ -24,7 +27,7 @@ function formatClock(totalSeconds: number) {
 }
 
 export function MockExamScreen() {
-  const { refresh, setActiveTab } = useApp();
+  const { refresh, setActiveTab, dashboard } = useApp();
   const { haptic } = useTelegram();
 
   const [phase, setPhase] = useState<Phase>('intro');
@@ -37,7 +40,17 @@ export function MockExamScreen() {
   const [confirm, setConfirm] = useState<'submit' | 'exit' | null>(null);
   const [explainOpen, setExplainOpen] = useState(false);
 
+  const [rules, setRules] = useState<ExamRules | null>(null);
   const shownAt = useRef(0);
+
+  useEffect(() => {
+    api
+      .getExamRules()
+      .then(setRules)
+      .catch(() => {
+        // the intro simply shows dashes
+      });
+  }, []);
   const pendingSaves = useRef<Promise<unknown>[]>([]);
   const submitting = useRef(false);
 
@@ -114,10 +127,7 @@ export function MockExamScreen() {
   const questions = useMemo(() => exam?.questions ?? [], [exam]);
   const total = questions.length;
   const question = questions[current];
-  const reviewById = useMemo(
-    () => Object.fromEntries((result?.review ?? []).map((r) => [r.questionId, r])),
-    [result],
-  );
+  const reviewById = useMemo(() => Object.fromEntries((result?.review ?? []).map((r) => [r.questionId, r])), [result]);
 
   const choose = useCallback(
     (choiceId: string) => {
@@ -139,39 +149,43 @@ export function MockExamScreen() {
   };
 
   if (phase === 'intro' || phase === 'loading') {
+    const mocks = dashboard?.completedMockExams ?? 0;
     return (
-      <div className="w-full max-w-2xl mx-auto flex flex-col gap-5 pb-28 md:pb-12 pt-4 sm:pt-6 px-4 sm:px-6">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">Imtihon</h2>
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-            Haqiqiy nazariy imtihon sharoitida o&apos;zingizni sinab ko&apos;ring.
-          </p>
-        </div>
+      <Page width="max-w-2xl">
+        <PageHeader title="Imtihon" subtitle="Haqiqiy nazariy imtihon sharoitida o'zingizni sinab ko'ring." />
 
-        <div className="rounded-[28px] bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] p-6 text-white shadow-xl shadow-blue-500/15 flex flex-col gap-5">
-          <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-            <FileCheck className="w-6 h-6" />
+        <Card float className="flex flex-col gap-6 !p-5 sm:!p-6">
+          <div className="grid grid-cols-3 divide-x divide-line">
+            <ExamFact value={rules ? String(rules.questionCount) : '—'} label="savol" />
+            <ExamFact value={rules ? String(Math.round(rules.durationSeconds / 60)) : '—'} label="daqiqa" />
+            <ExamFact value={rules ? String(rules.passCorrectCount) : '—'} label="o'tish bali" />
           </div>
-          <ul className="flex flex-col gap-2.5 text-sm font-medium text-blue-50">
-            <li className="flex gap-2.5"><ShieldCheck className="w-5 h-5 shrink-0 text-blue-200" />20 ta savol barcha mavzulardan tasodifiy tanlanadi</li>
-            <li className="flex gap-2.5"><Clock className="w-5 h-5 shrink-0 text-blue-200" />Vaqt cheklangan — tugaganda imtihon avtomatik topshiriladi</li>
-            <li className="flex gap-2.5"><TriangleAlert className="w-5 h-5 shrink-0 text-blue-200" />To&apos;g&apos;ri javoblar faqat topshirgandan keyin ko&apos;rsatiladi</li>
+          <ul className="flex flex-col gap-3">
+            <ExamRule icon={Shuffle}>Savollar barcha mavzulardan tasodifiy tanlanadi</ExamRule>
+            <ExamRule icon={Clock}>Vaqt tugaganda imtihon o&apos;zi topshiriladi</ExamRule>
+            <ExamRule icon={EyeOff}>To&apos;g&apos;ri javoblar faqat topshirgandan keyin ochiladi</ExamRule>
           </ul>
-          <button
-            type="button"
-            onClick={start}
-            disabled={phase === 'loading'}
-            className="h-14 rounded-2xl bg-white text-[#2563EB] font-bold text-base flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
-          >
-            {phase === 'loading' ? <LoaderCircle className="w-5 h-5 animate-spin" /> : null}
+          <Button block loading={phase === 'loading'} icon={<Play className="w-[18px] h-[18px] fill-current" />} onClick={start}>
             Imtihonni boshlash
-          </button>
-        </div>
+          </Button>
+        </Card>
 
-        {error && (
-          <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{error}</p>
-        )}
-      </div>
+        {error && <Notice>{error}</Notice>}
+
+        <ListGroup>
+          <Row
+            leading={<IconTile icon={Trophy} color="#16A34A" />}
+            title="Tayyorlik sinovlari"
+            subtitle={mocks >= 3 ? "Uch marta sinovdan o'tdingiz — haqiqiy imtihonga tayyorsiz" : "Ketma-ket 3 ta sinov imtihonga tayyorligingizni ko'rsatadi"}
+            trailing={
+              <span className="type-title text-ink tnum shrink-0">
+                {Math.min(mocks, 3)}
+                <span className="text-muted">/3</span>
+              </span>
+            }
+          />
+        </ListGroup>
+      </Page>
     );
   }
 
@@ -198,109 +212,103 @@ export function MockExamScreen() {
   };
 
   const lowTime = phase === 'running' && secondsLeft <= 300;
+  const criticalTime = phase === 'running' && secondsLeft <= 60;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F8FAFC] dark:bg-[#0B0F19] flex flex-col">
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 safe-top">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-2`}>
-          <div className="flex items-center gap-3 h-12">
-            <button
-              type="button"
-              onClick={() => (isResult ? setPhase('intro') : setConfirm('exit'))}
-              aria-label="Chiqish"
-              className="w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+    <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
+      <header className="shrink-0 frost border-b border-line safe-top">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
+          <div className="flex items-center gap-2 h-14">
+            <IconButton label="Chiqish" onClick={() => (isResult ? setPhase('intro') : setConfirm('exit'))} className="-ml-2">
+              <X className="w-[22px] h-[22px]" />
+            </IconButton>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-black text-slate-900 dark:text-white">
-                {isResult ? 'Imtihon natijasi' : 'Imtihon'}
-              </div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <div className="type-title text-ink">{isResult ? 'Imtihon natijasi' : 'Imtihon'}</div>
+              <div className="type-caption text-muted truncate tnum">
                 Savol {current + 1} / {total}
-                {question ? ` · ${categoryMeta(question.category).title}` : ''}
+                {phase === 'running' ? ` · ${answeredCount} ta javob` : ''}
               </div>
             </div>
             {isResult ? (
-              <span
-                className={`px-3 py-1.5 rounded-full text-xs font-black ${
-                  result.passed
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                    : 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
-                }`}
-              >
+              <Badge tone={result.passed ? 'success' : 'danger'}>
                 {result.correctCount}/{result.questionCount}
-              </span>
+              </Badge>
             ) : (
               <span
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-sm font-bold ${
-                  lowTime ? 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-300' : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
+                className={`flex items-center gap-1.5 h-9 px-3 rounded-full text-[17px] font-semibold tnum tracking-[-0.2px] transition-colors ${
+                  criticalTime ? 'bg-danger text-white animate-pulse' : lowTime ? 'bg-warning-tint text-warning-text' : 'bg-surface-2 text-ink'
                 }`}
+                role="timer"
+                aria-label="Qolgan vaqt"
               >
                 <Clock className="w-4 h-4" />
                 {formatClock(secondsLeft)}
               </span>
             )}
           </div>
+          {phase === 'running' && <ProgressBar value={total ? (answeredCount / total) * 100 : 0} size="sm" />}
           <QuestionNavigator states={navStates} current={current} onJump={goTo} />
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-4 flex flex-col gap-4`}>
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-5 flex flex-col gap-4`}>
           {phase === 'submitting' ? (
-            <div className="mt-16 flex flex-col items-center gap-3 text-slate-500">
-              <LoaderCircle className="w-7 h-7 animate-spin text-[#2563EB]" />
-              <span className="text-sm font-semibold">Javoblar tekshirilmoqda…</span>
+            <div className="mt-20 flex flex-col items-center gap-3 text-muted">
+              <LoaderCircle className="w-8 h-8 animate-spin text-brand" />
+              <span className="type-body">Javoblar tekshirilmoqda…</span>
             </div>
           ) : (
             question && (
               <>
-                {isResult && current === 0 && <ResultBanner result={result} onRetry={start} />}
+                {isResult && current === 0 && <ResultBanner result={result} questions={questions} onRetry={start} />}
 
-                <QuestionLayout
-                  media={
-                    question.imageUrl || question.videoUrl ? (
-                      <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(isResult)} />
-                    ) : null
-                  }
-                >
-                  <h2 className="text-[17px] sm:text-lg font-bold leading-relaxed text-slate-900 dark:text-white whitespace-pre-line">
-                    {question.text}
-                  </h2>
-                  <div className="flex flex-col gap-2.5">
-                    {question.options.map((opt, idx) => (
-                      <OptionButton
-                        key={opt.id}
-                        index={idx}
-                        text={opt.text}
-                        state={optionState(opt.id)}
-                        disabled={phase !== 'running'}
-                        onClick={() => choose(opt.id)}
+                <div key={question.id} className="animate-rise-in">
+                  <QuestionLayout
+                    media={
+                      question.imageUrl || question.videoUrl ? (
+                        <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(isResult)} />
+                      ) : null
+                    }
+                  >
+                    <div>
+                      <div className="type-label text-muted mb-2 tnum">
+                        Savol {current + 1} · {categoryMeta(question.category).title}
+                      </div>
+                      <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                      {question.options.map((opt, idx) => (
+                        <OptionButton
+                          key={opt.id}
+                          index={idx}
+                          text={opt.text}
+                          state={optionState(opt.id)}
+                          disabled={phase !== 'running'}
+                          onClick={() => choose(opt.id)}
+                        />
+                      ))}
+                    </div>
+
+                    {isResult && review && (
+                      <AnswerFeedback
+                        isCorrect={review.isCorrect}
+                        correctLetter={(() => {
+                          const i = question.options.findIndex((o) => o.id === review.correctChoiceId);
+                          return i >= 0 ? optionLetter(i) : undefined;
+                        })()}
+                        correctText={question.options.find((o) => o.id === review.correctChoiceId)?.text}
+                        explanation={review.explanation}
+                        reference={review.reference}
+                        open={explainOpen}
+                        onOpenChange={setExplainOpen}
+                        onNext={current < total - 1 ? () => goTo(current + 1) : undefined}
                       />
-                    ))}
-                  </div>
+                    )}
 
-                  {isResult && review && (
-                    <AnswerFeedback
-                      isCorrect={review.isCorrect}
-                      correctLetter={(() => {
-                        const i = question.options.findIndex((o) => o.id === review.correctChoiceId);
-                        return i >= 0 ? optionLetter(i) : undefined;
-                      })()}
-                      correctText={question.options.find((o) => o.id === review.correctChoiceId)?.text}
-                      explanation={review.explanation}
-                      reference={review.reference}
-                      open={explainOpen}
-                      onOpenChange={setExplainOpen}
-                      onNext={current < total - 1 ? () => goTo(current + 1) : undefined}
-                    />
-                  )}
-
-                  {error && phase === 'running' && (
-                    <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{error}</p>
-                  )}
-                </QuestionLayout>
+                    {error && phase === 'running' && <Notice>{error}</Notice>}
+                  </QuestionLayout>
+                </div>
               </>
             )
           )}
@@ -308,44 +316,35 @@ export function MockExamScreen() {
       </div>
 
       {phase !== 'submitting' && (
-        <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 safe-bottom">
+        <footer className="shrink-0 frost border-t border-line safe-bottom">
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
-            <button
-              type="button"
-              onClick={() => goTo(current - 1)}
-              disabled={current === 0}
-              aria-label="Oldingi savol"
-              className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-default"
-            >
+            <IconButton label="Oldingi savol" tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
-            </button>
+            </IconButton>
+            <div className="hidden lg:block flex-1" />
+            {!isResult && current < total - 1 && (
+              <Button variant="secondary" onClick={() => setConfirm('submit')}>
+                Topshirish
+              </Button>
+            )}
             {!isResult && current === total - 1 ? (
-              <button
-                type="button"
+              <Button
+                variant="success"
+                className="flex-1 md:flex-none md:w-80"
+                icon={<FileCheck className="w-5 h-5" />}
                 onClick={() => (answeredCount < total ? setConfirm('submit') : submit())}
-                className="flex-1 md:flex-none md:w-80 md:ml-auto h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
-                <FileCheck className="w-5 h-5" />
                 Imtihonni topshirish
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                className="flex-1 md:flex-none md:w-80"
+                variant={isResult || answers[question?.id ?? ''] ? 'primary' : 'secondary'}
+                trailing={<ArrowRight className="w-5 h-5" />}
                 onClick={() => (current < total - 1 ? goTo(current + 1) : setActiveTab('home'))}
-                className="flex-1 md:flex-none md:w-80 md:ml-auto h-14 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 {current < total - 1 ? 'Keyingi savol' : 'Bosh sahifaga'}
-                <ArrowRight className="w-5 h-5" />
-              </button>
-            )}
-            {!isResult && current < total - 1 && (
-              <button
-                type="button"
-                onClick={() => setConfirm('submit')}
-                className="h-14 px-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-sm font-bold cursor-pointer"
-              >
-                Topshirish
-              </button>
+              </Button>
             )}
           </div>
         </footer>
@@ -355,83 +354,133 @@ export function MockExamScreen() {
         isOpen={confirm !== null}
         onClose={() => setConfirm(null)}
         title={confirm === 'exit' ? 'Imtihondan chiqasizmi?' : 'Imtihonni topshirasizmi?'}
+        z="z-[70]"
+        footer={
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
+              Davom etish
+            </Button>
+            <Button
+              variant={confirm === 'exit' ? 'danger' : 'success'}
+              className="flex-1"
+              onClick={() => {
+                if (confirm === 'exit') {
+                  setConfirm(null);
+                  setPhase('intro');
+                  setExam(null);
+                } else {
+                  submit();
+                }
+              }}
+            >
+              {confirm === 'exit' ? 'Chiqish' : 'Topshirish'}
+            </Button>
+          </div>
+        }
       >
-        <p className="text-sm text-slate-600 dark:text-slate-300 mb-5">
+        <p className="type-body text-body">
           {confirm === 'exit'
-            ? "Chiqsangiz, bu urinish natijasiz qoladi."
+            ? 'Chiqsangiz, bu urinish natijasiz qoladi.'
             : answeredCount < total
               ? `${total - answeredCount} ta savolga javob berilmagan — ular xato hisoblanadi.`
               : 'Barcha savollarga javob berdingiz.'}
         </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => setConfirm(null)}
-            className="flex-1 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
-          >
-            Davom etish
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm === 'exit') {
-                setConfirm(null);
-                setPhase('intro');
-                setExam(null);
-              } else {
-                submit();
-              }
-            }}
-            className={`flex-1 h-12 rounded-xl text-sm font-bold text-white cursor-pointer ${
-              confirm === 'exit' ? 'bg-red-600' : 'bg-emerald-600'
-            }`}
-          >
-            {confirm === 'exit' ? 'Chiqish' : 'Topshirish'}
-          </button>
-        </div>
       </BottomSheet>
     </div>
   );
 }
 
-function ResultBanner({ result, onRetry }: { result: MockExamResult; onRetry: () => void }) {
-  const wrong = result.review.filter((r) => !r.isCorrect).length;
+function ExamFact({ value, label }: { value: string; label: string }) {
   return (
-    <div
-      className={`rounded-[24px] p-5 flex flex-col gap-3 border ${
-        result.passed
-          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900'
-          : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900'
-      }`}
-    >
-      <div className="flex items-center gap-3">
-        <div
-          className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-            result.passed ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'
-          }`}
-        >
-          {result.passed ? <Trophy className="w-6 h-6" /> : <TriangleAlert className="w-6 h-6" />}
+    <div className="text-center px-2">
+      <div className="text-[34px] leading-none font-bold tracking-[-0.04em] text-ink tnum">{value}</div>
+      <div className="type-caption text-muted mt-1.5">{label}</div>
+    </div>
+  );
+}
+
+function ExamRule({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 type-body text-body">
+      <span className="w-8 h-8 rounded-full bg-surface-2 text-ink flex items-center justify-center shrink-0">
+        <Icon className="w-4 h-4" />
+      </span>
+      {children}
+    </li>
+  );
+}
+
+function ResultBanner({ result, questions, onRetry }: { result: MockExamResult; questions: Question[]; onRetry: () => void }) {
+  const wrong = result.review.filter((r) => !r.isCorrect).length;
+  const category = new Map(questions.map((q) => [q.id, q.category]));
+
+  // Which topics cost the points, so the next study session goes there.
+  const byTopic = new Map<string, { correct: number; total: number }>();
+  for (const r of result.review) {
+    const c = category.get(r.questionId);
+    if (!c) continue;
+    const row = byTopic.get(c) ?? { correct: 0, total: 0 };
+    row.total++;
+    if (r.isCorrect) row.correct++;
+    byTopic.set(c, row);
+  }
+  const weak = [...byTopic.entries()].filter(([, r]) => r.correct < r.total).sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total);
+
+  return (
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4 mb-2 animate-rise-in">
+      <Card float className="flex flex-col gap-5 !p-5 sm:!p-6">
+        <div className="flex items-start justify-between gap-4">
+          <BigStat
+            label="Natija"
+            value={
+              <>
+                {result.correctCount}
+                <span className="text-[30px] text-muted tracking-[-0.02em]">/{result.questionCount}</span>
+              </>
+            }
+            caption={`O'tish uchun kamida ${result.passCorrectCount} ta to'g'ri javob kerak`}
+          />
+          <span
+            className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 ${
+              result.passed ? 'bg-success text-white' : 'bg-danger-tint text-danger-text'
+            }`}
+          >
+            {result.passed ? <Trophy className="w-7 h-7" /> : <TriangleAlert className="w-7 h-7" />}
+          </span>
         </div>
         <div>
-          <div className="text-lg font-black text-slate-900 dark:text-white">
-            {result.passed ? "Imtihondan o'tdingiz!" : "Imtihondan o'ta olmadingiz"}
-          </div>
-          <div className="text-sm text-slate-600 dark:text-slate-300">
-            {result.correctCount} ta to&apos;g&apos;ri, {wrong} ta xato · o&apos;tish uchun kamida {result.passCorrectCount} ta
-          </div>
+          <Badge tone={result.passed ? 'success' : 'danger'}>{result.passed ? "O'tdingiz" : "O'tmadingiz"}</Badge>
+          <h2 className="type-h1 text-ink mt-2.5">{result.passed ? "Tabriklaymiz, imtihondan o'tdingiz!" : `${wrong} ta xato — chegaradan oshdi`}</h2>
+          <p className="type-body text-muted mt-1">Savol raqamlarini bosib, har bir javobning rasmiy izohini ko&apos;ring.</p>
         </div>
-      </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Har bir savolni raqamlar orqali ochib, to&apos;g&apos;ri javob va rasmiy izohni ko&apos;ring.
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="h-11 rounded-xl bg-white dark:bg-slate-900 text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 cursor-pointer"
-      >
-        <RotateCcw className="w-4 h-4" />
-        Yangi imtihon
-      </button>
+        <Button variant="secondary" block icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
+          Yangi imtihon
+        </Button>
+      </Card>
+
+      {weak.length > 0 && (
+        <section>
+          <SectionHeader title="Xatolar qaysi mavzularda" />
+          <ListGroup>
+            {weak.slice(0, 5).map(([c, r]) => {
+              const meta = categoryMeta(c);
+              return (
+                <Row
+                  key={c}
+                  leading={<IconTile icon={meta.icon} color={meta.color} size={36} />}
+                  title={<span className="block truncate">{meta.title}</span>}
+                  subtitle={`${r.total - r.correct} ta xato`}
+                  trailing={
+                    <span className="type-caption font-semibold text-body tnum shrink-0">
+                      {r.correct}/{r.total}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </ListGroup>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ListChecks, LoaderCircle, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Flame, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { api } from '@/services/api';
@@ -9,20 +9,23 @@ import { categoryMeta } from '@/data/categories';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button, IconButton } from '@/components/ui/Button';
+import { Badge, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, Skeleton, StatStrip } from '@/components/ui/Surface';
 import { OptionButton, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback } from '@/components/test/ExplanationCard';
 import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
+import { EXAM_PASS_RATIO, EXAM_PASS_RULE, scoreTone } from '@/lib/exam';
 
-// The real theory exam is 20 questions with at most two mistakes allowed;
-// a practice score is judged against the same bar.
-const EXAM_PASS_RATIO = 18 / 20;
 // Long enough to see the green, short enough not to wait for it.
 const AUTO_NEXT_MS = 800;
 
 interface AnswerRecord {
   choiceId: string;
+  // When it was answered and how long it took, for the streak and the pace.
+  at: number;
+  ms: number;
   isCorrect: boolean;
   correctChoiceId?: string;
   explanation?: string;
@@ -32,6 +35,12 @@ interface AnswerRecord {
 function sessionTitle(request: PracticeRequest): { title: string; subtitle: string } {
   if (request.kind === 'topic_test') {
     return { title: categoryMeta(request.category).title, subtitle: `${request.testIndex}-test` };
+  }
+  if (request.kind === 'sign') {
+    return { title: `${request.code} belgisi`, subtitle: request.title };
+  }
+  if (request.kind === 'ticket') {
+    return { title: `${request.ticketNumber}-bilet`, subtitle: 'Imtihon biletlari' };
   }
   if (request.kind === 'retry') {
     return { title: 'Xatolarni qayta ishlash', subtitle: `${request.questions.length} ta savol` };
@@ -43,7 +52,7 @@ function sessionTitle(request: PracticeRequest): { title: string; subtitle: stri
 }
 
 export function PracticeScreen() {
-  const { practiceRequest, closePractice, startPractice, topics } = useApp();
+  const { practiceRequest, closePractice, startPractice, topics, ticketCount } = useApp();
   const { haptic } = useTelegram();
 
   const [session, setSession] = useState<PracticeSession | null>(null);
@@ -122,6 +131,7 @@ export function PracticeScreen() {
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = answeredCount - correctCount;
+  const streak = useMemo(() => streaks(answers), [answers]);
 
   const markCompleted = useCallback(() => {
     if (!session?.id || completed.current || answeredCount === 0) return;
@@ -189,6 +199,8 @@ export function PracticeScreen() {
       const known = question.correctOptionId;
       const local: AnswerRecord = {
         choiceId,
+        at: Date.now(),
+        ms: elapsed,
         isCorrect: known ? known === choiceId : false,
         correctChoiceId: known,
         explanation: question.explanation,
@@ -207,6 +219,7 @@ export function PracticeScreen() {
             setAnswers((prev) => ({
               ...prev,
               [question.id]: {
+                ...(prev[question.id] ?? local),
                 choiceId,
                 isCorrect: res.isCorrect,
                 correctChoiceId: res.correctChoiceId || known,
@@ -239,7 +252,7 @@ export function PracticeScreen() {
   useEffect(() => {
     if (!session || finished) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || confirmFinish) return;
       const q = questions[current];
       if (!q) return;
       const key = e.key.toLowerCase();
@@ -266,7 +279,7 @@ export function PracticeScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [session, finished, questions, current, answers, explainOpen, select, goNext, goTo, close]);
+  }, [session, finished, questions, current, answers, explainOpen, confirmFinish, select, goNext, goTo, close]);
 
   if (!practiceRequest) return null;
 
@@ -286,6 +299,10 @@ export function PracticeScreen() {
   };
 
   const nextTestIndex = (() => {
+    if (practiceRequest.kind === 'ticket') {
+      const next = practiceRequest.ticketNumber + 1;
+      return next <= ticketCount ? next : null;
+    }
     if (practiceRequest.kind !== 'topic_test') return null;
     const topic = topics?.find((t) => t.category === practiceRequest.category);
     const next = practiceRequest.testIndex + 1;
@@ -293,48 +310,43 @@ export function PracticeScreen() {
   })();
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F8FAFC] dark:bg-[#0B0F19] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
       {/* Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 safe-top">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-2`}>
-          <div className="flex items-center gap-3 h-12">
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Testdan chiqish"
-              className="w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <header className="shrink-0 frost border-b border-line safe-top">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
+          <div className="flex items-center gap-2 h-14">
+            <IconButton label="Testdan chiqish" onClick={close} className="-ml-2">
+              <X className="w-[22px] h-[22px]" />
+            </IconButton>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-black text-slate-900 dark:text-white truncate">{title}</div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+              <div className="type-title text-ink truncate">{title}</div>
+              <div className="type-caption text-muted truncate tnum">
                 {subtitle}
                 {total > 0 && !finished ? ` · ${current + 1} / ${total}` : ''}
               </div>
             </div>
             {total > 0 && (
-              <div className="flex items-center gap-1.5 text-xs font-bold">
-                <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                  <Check className="w-3.5 h-3.5" />
+              <div className="flex items-center gap-1.5">
+                {streak.current >= 3 && !finished && (
+                  <span key={streak.current} className="animate-pop">
+                    <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
+                      {streak.current}
+                    </Badge>
+                  </span>
+                )}
+                <Badge tone="success" icon={<Check className="w-3.5 h-3.5" strokeWidth={3} />}>
                   {correctCount}
-                </span>
-                <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300">
-                  <X className="w-3.5 h-3.5" />
+                </Badge>
+                <Badge tone="danger" icon={<X className="w-3.5 h-3.5" strokeWidth={3} />}>
                   {wrongCount}
-                </span>
+                </Badge>
               </div>
             )}
           </div>
 
           {total > 0 && !finished && (
             <>
-              <div className="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-2">
-                <div
-                  className="h-full bg-[#2563EB] transition-all duration-300"
-                  style={{ width: `${(answeredCount / total) * 100}%` }}
-                />
-              </div>
+              <ProgressBar value={(answeredCount / total) * 100} size="sm" />
               <QuestionNavigator states={navStates} current={current} onJump={goTo} />
             </>
           )}
@@ -343,40 +355,30 @@ export function PracticeScreen() {
 
       {/* Body */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-4 flex flex-col gap-4`}>
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-5 flex flex-col gap-4`}>
           {loadError ? (
-            <div className="mt-10 flex flex-col items-center text-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center">
+            <div className="mt-12 flex flex-col items-center text-center gap-4">
+              <span className="w-14 h-14 rounded-full bg-warning-tint text-warning-text flex items-center justify-center">
                 <TriangleAlert className="w-7 h-7" />
-              </div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 max-w-xs">{loadError}</p>
+              </span>
+              <p className="type-body text-body max-w-xs">{loadError}</p>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={close}
-                  className="h-11 px-5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
+                <Button variant="secondary" size="md" onClick={close}>
                   Yopish
-                </button>
-                <button
-                  type="button"
-                  onClick={() => load(practiceRequest)}
-                  className="h-11 px-5 rounded-xl bg-[#2563EB] text-sm font-bold text-white cursor-pointer"
-                >
+                </Button>
+                <Button size="md" onClick={() => load(practiceRequest)}>
                   Qayta urinish
-                </button>
+                </Button>
               </div>
             </div>
           ) : !session ? (
-            <div className="mt-16 flex flex-col items-center gap-3 text-slate-500">
-              <LoaderCircle className="w-7 h-7 animate-spin text-[#2563EB]" />
-              <span className="text-sm font-semibold">Test tayyorlanmoqda…</span>
-            </div>
+            <QuestionSkeleton />
           ) : finished ? (
             <ResultsView
               total={total}
               answered={answeredCount}
               correct={correctCount}
+              bestStreak={streak.best}
               questions={questions}
               answers={answers}
               onReview={(i) => {
@@ -391,14 +393,19 @@ export function PracticeScreen() {
                   : undefined
               }
               onNextTest={
-                nextTestIndex && practiceRequest.kind === 'topic_test'
-                  ? () => startPractice({ kind: 'topic_test', category: practiceRequest.category, testIndex: nextTestIndex })
-                  : undefined
+                !nextTestIndex
+                  ? undefined
+                  : practiceRequest.kind === 'ticket'
+                    ? () => startPractice({ kind: 'ticket', ticketNumber: nextTestIndex })
+                    : practiceRequest.kind === 'topic_test'
+                      ? () => startPractice({ kind: 'topic_test', category: practiceRequest.category, testIndex: nextTestIndex })
+                      : undefined
               }
+              nextLabel={practiceRequest.kind === 'ticket' ? 'Keyingi bilet' : 'Keyingi test'}
               onClose={close}
             />
           ) : question ? (
-            <>
+            <div key={question.id} className="animate-rise-in">
               <QuestionLayout
                 media={
                   question.imageUrl || question.videoUrl ? (
@@ -406,9 +413,13 @@ export function PracticeScreen() {
                   ) : null
                 }
               >
-                <h2 className="text-[17px] sm:text-lg font-bold leading-relaxed text-slate-900 dark:text-white whitespace-pre-line">
-                  {question.text}
-                </h2>
+                <div>
+                  <div className="type-label text-muted mb-2 tnum">
+                    Savol {current + 1}
+                    {practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category).title}` : ''}
+                  </div>
+                  <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
+                </div>
 
                 <div className="flex flex-col gap-2.5">
                   {question.options.map((opt, idx) => (
@@ -440,75 +451,109 @@ export function PracticeScreen() {
                   />
                 )}
               </QuestionLayout>
-            </>
+            </div>
           ) : null}
         </div>
       </div>
 
       {/* Footer */}
       {session && !finished && (
-        <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 safe-bottom">
+        <footer className="shrink-0 frost border-t border-line safe-bottom">
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
-            <button
-              type="button"
-              onClick={() => goTo(current - 1)}
-              disabled={current === 0}
-              aria-label="Oldingi savol"
-              className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-default"
-            >
+            <IconButton label="Oldingi savol" tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <KeyHints />
+            <Button
+              className="flex-1 md:flex-none md:w-80"
+              variant={current === total - 1 && !reviewing ? 'success' : answer || reviewing ? 'primary' : 'secondary'}
               onClick={goNext}
-              className={`flex-1 md:flex-none md:w-80 md:ml-auto h-14 rounded-2xl font-bold text-base text-white flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] ${
-                current === total - 1 && !reviewing ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
-              }`}
+              icon={current === total - 1 && !reviewing ? <Check className="w-5 h-5" /> : undefined}
+              trailing={current < total - 1 ? <ArrowRight className="w-5 h-5" /> : undefined}
             >
-              {current < total - 1 ? (
-                <>
-                  {answer ? 'Keyingi savol' : "O'tkazib yuborish"}
-                  <ArrowRight className="w-5 h-5" />
-                </>
-              ) : reviewing ? (
-                'Natijaga qaytish'
-              ) : (
-                <>
-                  <Check className="w-5 h-5" />
-                  Testni yakunlash
-                </>
-              )}
-            </button>
+              {current < total - 1 ? (answer ? 'Keyingi savol' : "O'tkazib yuborish") : reviewing ? 'Natijaga qaytish' : 'Testni yakunlash'}
+            </Button>
           </div>
         </footer>
       )}
 
-      <BottomSheet isOpen={confirmFinish} onClose={() => setConfirmFinish(false)} title="Testni yakunlaysizmi?">
-        <p className="text-sm text-slate-600 dark:text-slate-300 mb-5">
-          {total - answeredCount} ta savolga javob berilmagan. Ular natijaga xato sifatida emas, javobsiz deb hisoblanadi.
+      <BottomSheet
+        isOpen={confirmFinish}
+        onClose={() => setConfirmFinish(false)}
+        title="Testni yakunlaysizmi?"
+        z="z-[70]"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setConfirmFinish(false);
+                const firstEmpty = questions.findIndex((q) => !answers[q.id]);
+                if (firstEmpty >= 0) goTo(firstEmpty);
+              }}
+            >
+              Javobsizlarga
+            </Button>
+            <Button variant="success" className="flex-1" onClick={finish}>
+              Yakunlash
+            </Button>
+          </div>
+        }
+      >
+        <p className="type-body text-body">
+          <span className="font-semibold text-ink tnum">{total - answeredCount} ta</span> savolga javob berilmagan. Ular natijaga xato sifatida emas,
+          javobsiz deb hisoblanadi.
         </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmFinish(false);
-              const firstEmpty = questions.findIndex((q) => !answers[q.id]);
-              if (firstEmpty >= 0) goTo(firstEmpty);
-            }}
-            className="flex-1 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
-          >
-            Javobsizlarga qaytish
-          </button>
-          <button
-            type="button"
-            onClick={finish}
-            className="flex-1 h-12 rounded-xl bg-emerald-600 text-sm font-bold text-white cursor-pointer"
-          >
-            Yakunlash
-          </button>
-        </div>
       </BottomSheet>
+    </div>
+  );
+}
 
+// The current run of right answers, and the longest run in the session, in
+// the order they were given.
+function streaks(answers: Record<string, AnswerRecord>): { current: number; best: number } {
+  let run = 0;
+  let best = 0;
+  for (const a of Object.values(answers).sort((x, y) => x.at - y.at)) {
+    run = a.isCorrect ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return { current: run, best };
+}
+
+// Desktop keyboard shortcuts, in the footer where the hands already are.
+export function KeyHints() {
+  return (
+    <div className="hidden lg:flex flex-1 items-center gap-3 type-caption text-faint">
+      <span className="flex items-center gap-1">
+        <Kbd>1</Kbd>–<Kbd>4</Kbd> javob
+      </span>
+      <span className="flex items-center gap-1">
+        <Kbd>←</Kbd>
+        <Kbd>→</Kbd> o&apos;tish
+      </span>
+      <span className="flex items-center gap-1">
+        <Kbd>I</Kbd> izoh
+      </span>
+    </div>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="min-w-6 h-6 px-1.5 rounded-md bg-surface shadow-card text-[12px] font-semibold text-body flex items-center justify-center">{children}</kbd>;
+}
+
+export function QuestionSkeleton() {
+  return (
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4" aria-label="Yuklanmoqda">
+      <Skeleton className="h-48 w-full" />
+      <Skeleton className="h-5 w-24 !rounded-lg" />
+      <Skeleton className="h-6 w-full !rounded-lg" />
+      <Skeleton className="h-6 w-2/3 !rounded-lg" />
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-14 w-full !rounded-btn" />
+      ))}
     </div>
   );
 }
@@ -517,124 +562,166 @@ interface ResultsViewProps {
   total: number;
   answered: number;
   correct: number;
+  bestStreak: number;
   questions: Question[];
   answers: Record<string, AnswerRecord>;
   onReview: (index: number) => void;
   onRetry: () => void;
   onMistakes?: () => void;
   onNextTest?: () => void;
+  nextLabel: string;
   onClose: () => void;
 }
 
-function ResultsView({ total, answered, correct, questions, answers, onReview, onRetry, onMistakes, onNextTest, onClose }: ResultsViewProps) {
+function ResultsView({
+  total,
+  answered,
+  correct,
+  bestStreak,
+  questions,
+  answers,
+  onReview,
+  onRetry,
+  onMistakes,
+  onNextTest,
+  nextLabel,
+  onClose,
+}: ResultsViewProps) {
   const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
   const examReady = total > 0 && correct / total >= EXAM_PASS_RATIO;
-  const wrong = questions
-    .map((q, i) => ({ q, i, a: answers[q.id] }))
-    .filter(({ a }) => a && !a.isCorrect);
+  const wrong = questions.map((q, i) => ({ q, i, a: answers[q.id] })).filter(({ a }) => a && !a.isCorrect);
   const skipped = total - answered;
+  const times = Object.values(answers).map((a) => a.ms).filter((ms) => ms > 0);
+  const avgSeconds = times.length ? Math.round(times.reduce((s, ms) => s + ms, 0) / times.length / 1000) : 0;
+
+  // Mixed sessions (tickets, mistakes, random) span topics: show which ones
+  // cost the points, weakest first.
+  const byTopic = new Map<string, { correct: number; answered: number }>();
+  for (const q of questions) {
+    const a = answers[q.id];
+    if (!a) continue;
+    const row = byTopic.get(q.category) ?? { correct: 0, answered: 0 };
+    row.answered++;
+    if (a.isCorrect) row.correct++;
+    byTopic.set(q.category, row);
+  }
+  const topicRows = [...byTopic.entries()]
+    .map(([category, r]) => ({ category, ...r, ratio: r.correct / r.answered }))
+    .sort((a, b) => a.ratio - b.ratio);
+
+  const verdict = examReady
+    ? { tone: 'success' as const, title: "Imtihon darajasida!", text: 'Shu natijani haqiqiy imtihonda ham ko\'rsatasiz. Davom eting.' }
+    : percent >= 60
+      ? { tone: 'warning' as const, title: 'Yaxshi, lekin hali emas', text: `Imtihonda ${EXAM_PASS_RULE} kerak. Xatolarni ko'rib chiqing.` }
+      : { tone: 'danger' as const, title: "Mavzuni qayta ko'rib chiqing", text: "Har bir xato javobning rasmiy izohini o'qing va xatolarni qayta ishlang." };
+  const ringColor = verdict.tone === 'success' ? '#16A34A' : verdict.tone === 'warning' ? '#D97706' : '#DC2626';
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col gap-5 pb-6">
-      <div className="flex flex-col items-center text-center gap-3 pt-4">
+    <div className="w-full max-w-xl mx-auto flex flex-col gap-6 pb-6 animate-rise-in">
+      <Card float className="flex flex-col items-center text-center gap-4 !p-6">
         <ProgressRing
           progress={percent}
-          size={120}
+          size={132}
           strokeWidth={10}
-          color={examReady ? '#16A34A' : percent >= 60 ? '#F59E0B' : '#DC2626'}
-          textSize="text-2xl font-black"
+          color={ringColor}
+          label={
+            <span className="flex flex-col items-center">
+              <span className="text-[36px] leading-none font-bold tracking-[-0.04em] text-ink">
+                {correct}
+                <span className="text-[20px] text-muted">/{total}</span>
+              </span>
+              <span className="type-caption text-muted mt-1">{percent}%</span>
+            </span>
+          }
         />
         <div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {correct} / {total} to&apos;g&apos;ri
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
-            {examReady
-              ? "Imtihon darajasidagi natija! Shu tezlikda davom eting."
-              : "Haqiqiy imtihonda 20 savoldan kamida 18 tasiga to'g'ri javob berish kerak. Xatolarni ko'rib chiqing."}
-          </p>
+          <Badge tone={verdict.tone}>{examReady ? "O'tish bali" : `O'tish uchun ${Math.ceil(EXAM_PASS_RATIO * total)} ta`}</Badge>
+          <h2 className="type-h1 text-ink mt-3">{verdict.title}</h2>
+          <p className="type-body text-muted mt-1 max-w-sm">{verdict.text}</p>
         </div>
-        <div className="grid grid-cols-3 gap-2 w-full max-w-sm">
-          <Stat label="To'g'ri" value={correct} className="text-emerald-600 dark:text-emerald-400" />
-          <Stat label="Xato" value={wrong.length} className="text-red-600 dark:text-red-400" />
-          <Stat label="Javobsiz" value={skipped} className="text-slate-600 dark:text-slate-300" />
+        <div className="w-full pt-4 border-t border-line">
+          <StatStrip
+            items={[
+              { label: "To'g'ri", value: correct, tone: 'text-success-text' },
+              { label: 'Xato', value: wrong.length, tone: wrong.length ? 'text-danger-text' : undefined },
+              { label: 'Javobsiz', value: skipped },
+              { label: 'Savolga', value: avgSeconds ? `${avgSeconds}s` : '—' },
+            ]}
+          />
         </div>
-      </div>
+        {bestStreak >= 3 && (
+          <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
+            Eng uzun seriya: {bestStreak} ta ketma-ket to&apos;g&apos;ri
+          </Badge>
+        )}
+      </Card>
 
       <div className="flex flex-col gap-2.5">
-        {onNextTest && (
-          <button
-            type="button"
-            onClick={onNextTest}
-            className="h-13 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            Keyingi test
-            <ArrowRight className="w-5 h-5" />
-          </button>
-        )}
         {onMistakes && (
-          <button
-            type="button"
-            onClick={onMistakes}
-            className={`h-13 rounded-2xl font-bold flex items-center justify-center gap-2 cursor-pointer ${
-              onNextTest
-                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
-                : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
-            }`}
-          >
-            <Target className="w-5 h-5" />
-            Xatolarni qayta ishlash
-          </button>
+          <Button block variant={onNextTest ? 'danger-soft' : 'primary'} icon={<Target className="w-5 h-5" />} onClick={onMistakes}>
+            Xatolarni qayta ishlash · {wrong.length}
+          </Button>
+        )}
+        {onNextTest && (
+          <Button block onClick={onNextTest} trailing={<ArrowRight className="w-5 h-5" />}>
+            {nextLabel}
+          </Button>
         )}
         <div className="flex gap-2.5">
-          <button
-            type="button"
-            onClick={onRetry}
-            className="flex-1 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
+          <Button variant="secondary" className="flex-1" icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
             Qayta ishlash
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-sm cursor-pointer"
-          >
+          </Button>
+          <Button variant="secondary" className="flex-1" onClick={onClose}>
             Yopish
-          </button>
+          </Button>
         </div>
       </div>
 
-      {wrong.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
-            <ListChecks className="w-4 h-4 text-red-500" />
-            Xato javoblar
-          </h3>
-          {wrong.map(({ q, i }) => (
-            <button
-              key={q.id}
-              type="button"
-              onClick={() => onReview(i)}
-              className="w-full text-left p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-300 flex gap-3 cursor-pointer"
-            >
-              <span className="w-7 h-7 rounded-lg bg-red-500 text-white text-xs font-black flex items-center justify-center shrink-0">
-                {i + 1}
-              </span>
-              <span className="text-sm text-slate-700 dark:text-slate-200 line-clamp-2">{q.text}</span>
-            </button>
-          ))}
-        </div>
+      {topicRows.length > 1 && (
+        <section>
+          <SectionHeader title="Mavzular kesimida" />
+          <ListGroup>
+            {topicRows.map((r) => {
+              const meta = categoryMeta(r.category);
+              const pct = Math.round(r.ratio * 100);
+              return (
+                <Row
+                  key={r.category}
+                  leading={<IconTile icon={meta.icon} color={meta.color} size={36} />}
+                  title={<span className="block truncate">{meta.title}</span>}
+                  subtitle={<ProgressBar value={pct} size="sm" tone={scoreTone(r.ratio)} className="mt-1.5" />}
+                  trailing={
+                    <span className="type-caption font-semibold text-body tnum shrink-0">
+                      {r.correct}/{r.answered}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </ListGroup>
+        </section>
       )}
-    </div>
-  );
-}
 
-function Stat({ label, value, className }: { label: string; value: number; className: string }) {
-  return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 py-2.5">
-      <div className={`text-xl font-black ${className}`}>{value}</div>
-      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">{label}</div>
+      {wrong.length > 0 && (
+        <section>
+          <SectionHeader title="Xato javoblar" />
+          <ListGroup>
+            {wrong.map(({ q, i }) => (
+              <Row
+                key={q.id}
+                leading={
+                  <span className="w-8 h-8 rounded-[10px] bg-danger-tint text-danger-text text-[13px] font-semibold tnum flex items-center justify-center shrink-0">
+                    {i + 1}
+                  </span>
+                }
+                title={<span className="line-clamp-2 font-medium text-[15px]">{q.text}</span>}
+                chevron
+                onClick={() => onReview(i)}
+              />
+            ))}
+          </ListGroup>
+        </section>
+      )}
     </div>
   );
 }

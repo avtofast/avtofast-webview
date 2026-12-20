@@ -1,11 +1,14 @@
 import type {
   Dashboard,
+  ExamRules,
   MockExamResult,
   MockExamSession,
   PracticeAnswerResult,
   PracticeRequest,
   PracticeSession,
   Question,
+  RoadSignGroup,
+  Ticket,
   TopicSummary,
   TopicTest,
   TutorAnswer,
@@ -212,6 +215,13 @@ class ApiService {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  // The exam's own rules (question count, time, pass mark) as the server
+  // enforces them, so screens never state a number the grader disagrees with.
+  async getExamRules(): Promise<ExamRules> {
+    const res = await this.request<{ examRules: ExamRules }>('/bootstrap');
+    return res.examRules;
+  }
+
   async getDashboard(): Promise<Dashboard> {
     const d = await this.request<Dashboard>('/dashboard');
     return { ...d, weakCategories: d.weakCategories ?? [] };
@@ -229,12 +239,28 @@ class ApiService {
     return res.items ?? [];
   }
 
+  async getRoadSigns(): Promise<RoadSignGroup[]> {
+    const res = await this.request<{ groups: RoadSignGroup[] }>(`/road-signs?locale=${LOCALE}`);
+    return res.groups ?? [];
+  }
+
+  async getTickets(): Promise<Ticket[]> {
+    const res = await this.request<{ items: Ticket[] }>(`/tickets?packId=${PACK_ID}`);
+    return res.items ?? [];
+  }
+
   async startPractice(request: Exclude<PracticeRequest, { kind: 'retry' }>): Promise<PracticeSession> {
     const body: Record<string, unknown> = { packId: PACK_ID, locale: LOCALE, questionCount: 20 };
     if (request.kind === 'topic_test') {
       body.mode = 'category';
       body.category = request.category;
       body.testIndex = request.testIndex;
+    } else if (request.kind === 'sign') {
+      body.mode = 'sign';
+      body.signCode = request.code;
+    } else if (request.kind === 'ticket') {
+      body.mode = 'ticket';
+      body.ticketNumber = request.ticketNumber;
     } else if (request.kind === 'mistakes') {
       body.mode = 'mistake_review';
       if (request.category) body.category = request.category;

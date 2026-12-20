@@ -1,0 +1,130 @@
+---
+version: 1.0
+name: Avtofast Design System
+description: "A calm, learning-first mobile system for driving-theory study. Warm paper canvas with white cards (Oura), one blue accent for the one action that matters (Apple), hairline-grouped rows and a surface ladder in dark mode (Linear), oversized numbers for the scores that carry a screen (Wise), and a single soft elevation tier for floating things (Airbnb)."
+sources:
+  - linear.app   # hairlines, surface ladder, tracking that tightens with size
+  - wise         # oversized numerals, deep + pale status pairs, blue never means "correct"
+  - apple        # single accent, frosted bars, press-scale, 44px targets
+  - airbnb       # one soft shadow tier, 50% scrim
+  - oura         # warm canvas, white cards, calm spacing
+colors:
+  brand: "#2563EB"
+  brand-press: "#1D4ED8"
+  canvas: { light: "#F6F6F3", dark: "#0B0D12" }
+  surface: { light: "#FFFFFF", dark: "#13161C" }
+  surface-2: { light: "#EFEEEA", dark: "#1A1E25" }
+  surface-3: { light: "#E7E6E1", dark: "#22262E" }
+  line: { light: "rgba(15,23,42,.08)", dark: "#262A33" }
+  ink: { light: "#0F172A", dark: "#F4F6F8" }
+  body: { light: "#334155", dark: "#C9D0DA" }
+  muted: { light: "#64748B", dark: "#8A93A1" }
+  faint: { light: "#94A3B8", dark: "#5F6773" }
+  success: "#16A34A"
+  danger: "#DC2626"
+  warning: "#D97706"
+---
+
+# Avtofast Design System
+
+The tokens live in `src/app/globals.css`; the primitives in `src/components/ui/`.
+Screens use token utilities only (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`,
+`border-line`, `shadow-card`, `rounded-card`, `type-h1`…) — never a raw hex or a
+`slate-*` class — so light and dark mode can never drift apart.
+
+## 1. Principles
+
+1. **One question per screen, one blue button per screen.** The brand blue marks the
+   single next action (Start, Continue, Next question). Everything else is a neutral
+   `secondary` fill. (Apple, Oura)
+2. **Blue never means "correct".** A picked answer is outlined blue; once graded it
+   turns success green or danger red. (Wise)
+3. **One loud number.** Readiness, a test score, an exam result: shown once, big, in ink,
+   with colour only in a small badge beside it. (Wise, Airbnb rating display)
+4. **Depth from surfaces, not shadows.** Light mode: white cards on a warm canvas with one
+   soft tier. Dark mode: lift one step up the surface ladder plus a 1px hairline. (Linear)
+5. **Rows, not boxes.** Lists are rows on one card divided by inset hairlines, never a
+   stack of separately bordered cards. (Linear changelog row, Airbnb amenity row)
+6. **Calm.** No decorative gradients, no illustrations, generous gaps between sections
+   (28px), 16px gutters. (Oura, Apple)
+
+## 2. Colour
+
+| Role | Light | Dark | Utility |
+|---|---|---|---|
+| Canvas | `#F6F6F3` | `#0B0D12` | `bg-canvas` |
+| Card | `#FFFFFF` | `#13161C` | `bg-surface` |
+| Fill / pressed | `#EFEEEA` | `#1A1E25` | `bg-surface-2` |
+| Track / strong fill | `#E7E6E1` | `#22262E` | `bg-surface-3` |
+| Hairline | 8% slate | `#262A33` | `border-line`, `divide-line` |
+| Text | ink / body / muted / faint | | `text-ink` … `text-faint` |
+| Brand | `#2563EB` (links `#60A5FA` on dark) | | `bg-brand`, `text-brand-text`, `bg-brand-tint` |
+
+Status colours come in pairs (Wise): a solid for fills (`bg-success`), a deep text
+colour (`text-success-text`), a pale tint (`bg-success-tint`) and a line
+(`--success-line`). Same for `danger` and `warning`. Topic-group colours from
+`src/data/categories.ts` appear only inside an `IconTile` and on progress rings.
+
+## 3. Type (Inter, variable)
+
+| Utility | Size / line / weight / tracking | Use |
+|---|---|---|
+| `type-number` | 56 / 1.0 / 700 / −0.04em, tabular | the one hero figure |
+| `type-display` | 28 / 1.14 / 650 / −0.7px | page titles, hero card title |
+| `type-h1` | 24 / 1.2 / 650 / −0.5px | result headlines |
+| `type-h2` | 20 / 1.3 / 600 / −0.25px | section headers, sheet titles |
+| `type-title` | 16 / 1.35 / 600 / −0.15px | row and card titles |
+| `type-question` | 18 / 1.45 / 550 / −0.15px | exam question text |
+| `type-body` | 15 / 1.55 / 400 | explanations, rule wording |
+| `type-caption` | 13 / 1.4 / 450 | secondary lines |
+| `type-label` | 11 / 600 / +0.06em, uppercase | eyebrows above numbers |
+
+Every number uses `tnum` (tabular figures) so counters don't jitter.
+
+## 4. Shape, elevation, motion
+
+- Radius: `rounded-input` 10 · `rounded-btn` 14 (buttons, answer options) ·
+  `rounded-card` 20 · `rounded-sheet` 28 (sheet top) · `rounded-full` (chips, tabs,
+  avatars, segmented control).
+- `shadow-card` — resting cards (1px ring + 1px soft). `shadow-float` — the hero card,
+  result card, toasts. `shadow-sheet` — bottom sheets. In dark mode these become a
+  hairline ring plus a 3–5% top highlight.
+- Frosted bars: `.frost` (canvas at 80%, `saturate(180%) blur(20px)`) for the header,
+  tab bar and test header/footer.
+- Motion: `pressable` (scale 0.97, 120ms) on everything tappable; `animate-rise-in`
+  for new content; `animate-pop` / `animate-shake` for right / wrong answers;
+  `animate-sheet-up` (320ms, `cubic-bezier(.32,.72,0,1)`). All honour
+  `prefers-reduced-motion`.
+
+## 5. Components
+
+| Component | File | Notes |
+|---|---|---|
+| `Button`, `IconButton` | `ui/Button.tsx` | `primary` / `secondary` / `ghost` / `success` / `danger` / `danger-soft`; `lg` 52px, `md` 44px, `sm` 32px pill; icon button 44px |
+| `Card`, `ListGroup`, `Row` | `ui/Surface.tsx` | rows ≥56px with inset hairlines |
+| `Badge`, `IconTile`, `ProgressBar`, `Segmented`, `BigStat`, `StatStrip`, `SearchField`, `Notice`, `Skeleton`, `PageHeader`, `SectionHeader` | `ui/Surface.tsx` | |
+| `BottomSheet` | `ui/BottomSheet.tsx` | portalled to `<body>`; sheet on phones, dialog from `md` |
+| `ProgressRing` | `ui/ProgressRing.tsx` | track from `--ring-track` |
+| `OptionButton` | `test/OptionButton.tsx` | state shown as a 2px inner ring — no layout shift |
+| `Page` | `common/DeviceWrapper.tsx` | gutters, width, bottom-bar clearance |
+
+## 6. Learning patterns
+
+- **Next step hero** (home): the one recommended action — due mistakes first, then the
+  weakest unfinished topic, then a mock exam.
+- **Weak spots** (home): topics under 90% accuracy, one tap to their mistakes or a mixed 20.
+- **Streak chip** in a test header from 3 right answers in a row; best streak on results.
+- **Results by topic**: mixed sessions and mock exams break the score down per topic,
+  weakest first, plus seconds per question.
+- **Sign drill** (`SignDrillScreen`, `lib/signDrill.ts`): picture → four names from the
+  same sign group. Leitner boxes with 1/3/7/14/30-day gaps; a miss returns at the end of
+  the session and again next day; box 4+ counts as learned. Progress is kept on the device.
+
+## 7. Do / Don't
+
+- Do keep touch targets ≥44px, primary CTAs 52px and full-width on phones.
+- Do let official rule text be selectable (`.selectable`).
+- Don't add a second filled blue button to a screen; demote it to `secondary`.
+- Don't colour a correct answer blue, or use green for anything that isn't "right / passed".
+- Don't put shadows on rows, or borders on cards that already have `shadow-card`.
+- Don't hard-code exam rules; read them from `/v1/bootstrap` (`api.getExamRules()`).

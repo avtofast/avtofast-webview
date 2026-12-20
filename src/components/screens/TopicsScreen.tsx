@@ -1,21 +1,54 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpenText, ChevronRight, LoaderCircle, Search, Shuffle, Target } from 'lucide-react';
-import { useApp } from '@/context/AppContext';
+import { ArrowLeft, BookOpenText, Check, Play, Shuffle, Target } from 'lucide-react';
+import { useApp, StudyView } from '@/context/AppContext';
+import { TicketsView } from '@/components/screens/TicketsView';
+import { SignsView } from '@/components/screens/SignsView';
 import { api } from '@/services/api';
 import { categoryMeta, TOPIC_GROUPS } from '@/data/categories';
+import { Page } from '@/components/common/DeviceWrapper';
+import { Button } from '@/components/ui/Button';
+import { Badge, Card, IconTile, ListGroup, Notice, PageHeader, ProgressBar, Row, SearchField, Segmented, Skeleton } from '@/components/ui/Surface';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import type { TopicSummary, TopicTest } from '@/types';
+import { scoreTone } from '@/lib/exam';
 
 export function TopicsScreen() {
-  const { topics, loadError, refresh, practiceRequest } = useApp();
+  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy } = useApp();
   const [query, setQuery] = useState('');
   const [openCategory, setOpenCategory] = useState<string | null>(null);
 
   const open = topics?.find((t) => t.category === openCategory);
   if (open) {
     return <TopicDetail topic={open} onBack={() => setOpenCategory(null)} reloadKey={practiceRequest} />;
+  }
+
+  if (studyView === 'signs') {
+    return (
+      <Page>
+        <StudySwitch view={studyView} onChange={openStudy} />
+        <PageHeader title="Yo'l belgilari" subtitle="Har bir belgining rasmiy ta'rifi (YHQ 1-ilova) va unga oid savollar." />
+        <SignsView />
+      </Page>
+    );
+  }
+
+  if (studyView === 'tickets') {
+    return (
+      <Page>
+        <StudySwitch view={studyView} onChange={openStudy} />
+        <PageHeader
+          title="Imtihon biletlari"
+          subtitle={
+            tickets
+              ? `${tickets.length} ta bilet, har birida 20 tagacha savol — imtihon markazlaridagi tartibda, barcha mavzular aralash.`
+              : 'Biletlar yuklanmoqda…'
+          }
+        />
+        <TicketsView />
+      </Page>
+    );
   }
 
   const q = query.trim().toLowerCase();
@@ -39,77 +72,67 @@ export function TopicsScreen() {
   const topicCount = (topics ?? []).length;
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-5 pb-28 md:pb-12 pt-4 sm:pt-6 px-4 sm:px-6 lg:px-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">Mavzular</h2>
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-            {topics
-              ? `${totalQuestions} ta savol Yo'l harakati qoidalari bo'yicha ${topicCount} ta mavzuga bo'lingan. Har bir test — 20 ta savol.`
-              : 'Mavzular yuklanmoqda…'}
-          </p>
-        </div>
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Mavzuni qidirish…"
-            className="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40"
-          />
-        </div>
-      </div>
+    <Page>
+      <StudySwitch view={studyView} onChange={openStudy} />
+      <PageHeader
+        title="Mavzular"
+        subtitle={
+          topics
+            ? `${totalQuestions} ta savol Yo'l harakati qoidalari bo'yicha ${topicCount} ta mavzuga bo'lingan. Har bir test — 20 ta savol.`
+            : 'Mavzular yuklanmoqda…'
+        }
+      >
+        <SearchField value={query} onChange={setQuery} placeholder="Mavzuni qidirish…" />
+      </PageHeader>
 
       {loadError && !topics && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-sm text-amber-800 dark:text-amber-200 flex items-center justify-between gap-3">
-          <span>{loadError}</span>
-          <button type="button" onClick={refresh} className="font-bold underline cursor-pointer shrink-0">
-            Qayta urinish
-          </button>
-        </div>
+        <Notice action="Qayta urinish" onAction={refresh}>
+          {loadError}
+        </Notice>
       )}
 
       {!topics && !loadError && (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-16 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 animate-pulse" />
+            <Skeleton key={i} className="h-16" />
           ))}
         </div>
       )}
 
-      {topics && groups.length === 0 && (
-        <p className="text-sm text-slate-500 dark:text-slate-400">&ldquo;{query}&rdquo; bo&apos;yicha mavzu topilmadi.</p>
-      )}
+      {topics && groups.length === 0 && <p className="type-body text-muted text-center py-6">&ldquo;{query}&rdquo; bo&apos;yicha mavzu topilmadi.</p>}
 
       {groups.map((group) => {
         const meta = TOPIC_GROUPS[group.key];
         const Icon = meta?.icon ?? BookOpenText;
         const color = meta?.color ?? '#64748B';
         const questions = group.topics.reduce((s, t) => s + t.questionCount, 0);
+        const tests = group.topics.reduce((s, t) => s + t.testCount, 0);
+        const done = group.topics.reduce((s, t) => s + t.completedTests, 0);
         return (
-          <section key={group.key} className="flex flex-col gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: `${color}1A`, color }}
-              >
-                <Icon className="w-4.5 h-4.5" />
+          <section key={group.key} className="flex flex-col gap-3">
+            <div className="flex items-center gap-3 px-1">
+              <IconTile icon={Icon} color={color} size={36} />
+              <div className="flex-1 min-w-0">
+                <h2 className="type-h2 text-ink">{group.title}</h2>
+                <p className="type-caption text-muted tnum">
+                  {group.topics.length} mavzu · {questions} savol
+                </p>
               </div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white">{group.title}</h3>
-              <span className="text-xs font-semibold text-slate-400">
-                {group.topics.length} mavzu · {questions} savol
-              </span>
+              {tests > 0 && (
+                <span className="type-caption font-semibold text-body tnum">
+                  {done}/{tests}
+                </span>
+              )}
             </div>
-            <div className="bg-white dark:bg-slate-800/90 rounded-[20px] border border-slate-200/80 dark:border-slate-700/80 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+            <ListGroup>
               {group.topics.map((topic) => (
                 <TopicRow key={topic.category} topic={topic} color={color} onOpen={() => setOpenCategory(topic.category)} />
               ))}
-            </div>
+            </ListGroup>
           </section>
         );
       })}
-    </div>
+    </Page>
   );
 }
 
@@ -118,31 +141,34 @@ function TopicRow({ topic, color, onOpen }: { topic: TopicSummary; color: string
   const coverage = topic.testCount > 0 ? Math.round((topic.completedTests / topic.testCount) * 100) : 0;
   const empty = topic.questionCount === 0;
   const source = topic.source ?? meta.description;
+  const complete = !empty && topic.completedTests >= topic.testCount;
 
   return (
-    <button
-      type="button"
+    <Row
       onClick={onOpen}
       disabled={empty}
-      className="w-full flex items-center gap-3 px-4 py-3 text-left enabled:hover:bg-slate-50 dark:enabled:hover:bg-slate-700/30 enabled:cursor-pointer disabled:opacity-55 transition-colors"
-    >
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{topic.title || meta.title}</div>
-        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap gap-x-2">
+      title={topic.title || meta.title}
+      subtitle={
+        <span className="flex flex-wrap gap-x-2 tnum">
           {source && <span>{source}</span>}
-          <span>
-            {empty ? "savollar tez orada qo'shiladi" : `${topic.questionCount} savol · ${topic.completedTests}/${topic.testCount} test`}
-          </span>
-        </div>
-      </div>
-      {topic.dueMistakes > 0 && (
-        <span className="px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-300 text-xs font-bold shrink-0">
-          {topic.dueMistakes} xato
+          <span>{empty ? "savollar tez orada qo'shiladi" : `${topic.questionCount} savol · ${topic.completedTests}/${topic.testCount} test`}</span>
         </span>
-      )}
-      {!empty && <ProgressRing progress={coverage} size={36} strokeWidth={4} color={color} />}
-      {!empty && <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
-    </button>
+      }
+      trailing={
+        <>
+          {topic.dueMistakes > 0 && <Badge tone="danger">{topic.dueMistakes} xato</Badge>}
+          {!empty &&
+            (complete ? (
+              <span className="w-9 h-9 rounded-full bg-success-tint text-success-text flex items-center justify-center shrink-0">
+                <Check className="w-[18px] h-[18px]" strokeWidth={2.6} />
+              </span>
+            ) : (
+              <ProgressRing progress={coverage} size={36} strokeWidth={3.5} color={color} textClassName="text-[10px] font-semibold" />
+            ))}
+        </>
+      }
+      chevron={!empty}
+    />
   );
 }
 
@@ -151,7 +177,6 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
   const [tests, setTests] = useState<TopicTest[] | null>(null);
   const [error, setError] = useState(false);
   const meta = categoryMeta(topic.category);
-  const Icon = meta.icon;
 
   // Reloaded whenever a practice session closes (reloadKey goes back to
   // null), so the score just earned shows on its test.
@@ -171,99 +196,140 @@ function TopicDetail({ topic, onBack, reloadKey }: { topic: TopicSummary; onBack
     };
   }, [topic.category, reloadKey]);
 
+  const nextTest = tests?.find((t) => t.bestCorrect === undefined || t.bestCorrect === null) ?? null;
+  const coverage = topic.testCount > 0 ? Math.round((topic.completedTests / topic.testCount) * 100) : 0;
+
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-5 pb-28 md:pb-12 pt-4 sm:pt-6 px-4 sm:px-6 lg:px-8">
+    <Page>
       <button
         type="button"
         onClick={onBack}
-        className="self-start flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563EB] cursor-pointer"
+        className="self-start -ml-1 flex items-center gap-1.5 h-9 pl-2 pr-3 rounded-full type-caption font-semibold text-body hover:bg-surface-2 pressable focus-ring cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         Mavzular
       </button>
 
-      <div className="flex items-start gap-4">
-        <div
-          className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0"
-          style={{ backgroundColor: `${meta.color}1A`, color: meta.color }}
-        >
-          <Icon className="w-7 h-7" />
+      <Card float className="flex flex-col gap-5 !p-5 sm:!p-6">
+        <div className="flex items-start gap-4">
+          <IconTile icon={meta.icon} color={meta.color} size={52} />
+          <div className="flex-1 min-w-0">
+            <div className="type-label text-muted">{topic.groupTitle || meta.group}</div>
+            <h1 className="type-h1 text-ink mt-1">{topic.title || meta.title}</h1>
+            {(topic.source ?? meta.description) && <p className="type-caption text-muted mt-1">{topic.source ?? meta.description}</p>}
+          </div>
         </div>
-        <div className="flex-1">
-          <div className="text-xs font-bold uppercase tracking-wide text-slate-400">{topic.groupTitle || meta.group}</div>
-          <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">{topic.title || meta.title}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {(topic.source ?? meta.description) ? `${topic.source ?? meta.description} · ` : ''}
-            {topic.questionCount} savol · {topic.testCount} test
-            {topic.accuracyPercent > 0 ? ` · ${topic.accuracyPercent}% aniqlik` : ''}
-          </p>
+
+        <div>
+          <div className="flex items-center justify-between type-caption text-muted mb-2 tnum">
+            <span>
+              {topic.completedTests}/{topic.testCount} test ishlangan · {topic.questionCount} savol
+            </span>
+            {topic.accuracyPercent > 0 && <span className="font-semibold text-body">{topic.accuracyPercent}% aniqlik</span>}
+          </div>
+          <ProgressBar value={coverage} />
         </div>
-      </div>
+
+        {nextTest && (
+          <Button
+            block
+            className="sm:w-auto sm:self-start sm:px-7"
+            icon={<Play className="w-[18px] h-[18px] fill-current" />}
+            onClick={() => startPractice({ kind: 'topic_test', category: topic.category, testIndex: nextTest.index })}
+          >
+            {nextTest.index}-testni boshlash
+          </Button>
+        )}
+      </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => startPractice({ kind: 'random', category: topic.category })}
-          className="h-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 cursor-pointer hover:border-blue-400"
-        >
-          <Shuffle className="w-4 h-4 text-[#2563EB]" />
+        <Button variant="secondary" icon={<Shuffle className="w-[18px] h-[18px]" />} onClick={() => startPractice({ kind: 'random', category: topic.category })}>
           Aralash 20 ta
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant={topic.dueMistakes > 0 ? 'danger-soft' : 'secondary'}
           disabled={topic.dueMistakes === 0}
+          icon={<Target className="w-[18px] h-[18px]" />}
           onClick={() => startPractice({ kind: 'mistakes', category: topic.category })}
-          className="h-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 enabled:cursor-pointer enabled:hover:border-red-400 disabled:opacity-50"
         >
-          <Target className="w-4 h-4 text-red-500" />
-          Xatolar ({topic.dueMistakes})
-        </button>
+          Xatolar · {topic.dueMistakes}
+        </Button>
       </div>
 
-      {error && (
-        <p className="text-sm text-amber-700 dark:text-amber-300">Testlar ro&apos;yxatini yuklab bo&apos;lmadi.</p>
-      )}
+      {error && <Notice>Testlar ro&apos;yxatini yuklab bo&apos;lmadi.</Notice>}
 
       {!tests && !error && (
-        <div className="flex justify-center py-8">
-          <LoaderCircle className="w-6 h-6 animate-spin text-[#2563EB]" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
         </div>
       )}
 
       {tests && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {tests.map((test) => {
-            const best = test.bestCorrect;
-            const done = best !== undefined && best !== null;
-            const ratio = done ? best / test.questionCount : 0;
-            const tone = !done
-              ? 'border-slate-200 dark:border-slate-700'
-              : ratio >= 0.9
-                ? 'border-emerald-400 dark:border-emerald-700'
-                : ratio >= 0.6
-                  ? 'border-amber-400 dark:border-amber-700'
-                  : 'border-red-400 dark:border-red-700';
-            return (
-              <button
+        <section className="flex flex-col gap-3">
+          <h2 className="type-h2 text-ink px-1">Testlar</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {tests.map((test) => (
+              <TestCard
                 key={test.index}
-                type="button"
-                onClick={() => startPractice({ kind: 'topic_test', category: topic.category, testIndex: test.index })}
-                className={`p-4 rounded-2xl bg-white dark:bg-slate-800/90 border-2 ${tone} text-left flex flex-col gap-1 hover:shadow-md active:scale-[0.98] transition-all cursor-pointer`}
-              >
-                <span className="text-base font-black text-slate-900 dark:text-white">{test.index}-test</span>
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{test.questionCount} savol</span>
-                <span
-                  className={`text-xs font-bold mt-1 ${
-                    !done ? 'text-[#2563EB]' : ratio >= 0.9 ? 'text-emerald-600' : ratio >= 0.6 ? 'text-amber-600' : 'text-red-600'
-                  }`}
-                >
-                  {done ? `Eng yaxshi: ${best}/${test.questionCount}` : 'Boshlash'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                test={test}
+                isNext={nextTest?.index === test.index}
+                onStart={() => startPractice({ kind: 'topic_test', category: topic.category, testIndex: test.index })}
+              />
+            ))}
+          </div>
+        </section>
       )}
-    </div>
+    </Page>
+  );
+}
+
+function TestCard({ test, isNext, onStart }: { test: TopicTest; isNext: boolean; onStart: () => void }) {
+  const best = test.bestCorrect;
+  const done = best !== undefined && best !== null;
+  const ratio = done ? best / test.questionCount : 0;
+  const tone = scoreTone(ratio);
+  return (
+    <button
+      type="button"
+      onClick={onStart}
+      className={`p-4 rounded-card bg-surface text-left flex flex-col gap-3 pressable focus-ring cursor-pointer hover:shadow-float ${
+        isNext ? 'shadow-[inset_0_0_0_2px_#2563EB]' : 'shadow-card'
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="type-title text-ink tnum">{test.index}-test</span>
+        {done ? (
+          <Badge tone={tone}>
+            {best}/{test.questionCount}
+          </Badge>
+        ) : isNext ? (
+          <Badge tone="brand">Navbatda</Badge>
+        ) : null}
+      </div>
+      {done ? (
+        <ProgressBar value={ratio * 100} tone={tone} size="sm" />
+      ) : (
+        <span className="type-caption text-muted tnum">{test.questionCount} savol</span>
+      )}
+    </button>
+  );
+}
+
+// Topics, tickets or signs: three ways through the same question bank.
+function StudySwitch({ view, onChange }: { view: StudyView; onChange: (v: StudyView) => void }) {
+  return (
+    <Segmented
+      label="O'rganish usuli"
+      value={view}
+      onChange={onChange}
+      className="self-stretch sm:self-start"
+      options={[
+        { id: 'topics', label: 'Mavzular' },
+        { id: 'tickets', label: 'Biletlar' },
+        { id: 'signs', label: 'Belgilar' },
+      ]}
+    />
   );
 }

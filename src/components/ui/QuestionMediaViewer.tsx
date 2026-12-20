@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Film, Image as ImageIcon, X, ZoomIn } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { resolveMediaUrl } from '@/services/api';
 
 interface QuestionMediaViewerProps {
@@ -14,12 +15,7 @@ interface QuestionMediaViewerProps {
   onVideoEnded?: () => void;
 }
 
-export function QuestionMediaViewer({
-  imageUrl,
-  videoUrl,
-  revealVideo = false,
-  onVideoEnded,
-}: QuestionMediaViewerProps) {
+export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, onVideoEnded }: QuestionMediaViewerProps) {
   const image = resolveMediaUrl(imageUrl);
   const video = resolveMediaUrl(videoUrl);
   const videoAvailable = Boolean(video) && (revealVideo || !image);
@@ -44,15 +40,15 @@ export function QuestionMediaViewer({
   return (
     <div className="w-full flex flex-col items-center gap-2">
       {showTabs && (
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+        <div className="flex items-center gap-1 p-1 bg-surface-2 rounded-full">
           <button
             type="button"
             onClick={() => {
               videoRef.current?.pause();
               setTab('image');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              tab === 'image' ? 'bg-white dark:bg-slate-700 text-[#2563EB] dark:text-blue-300 shadow-xs' : 'text-slate-500'
+            className={`flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer focus-ring ${
+              tab === 'image' ? 'bg-surface text-ink shadow-card' : 'text-muted'
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
@@ -61,8 +57,8 @@ export function QuestionMediaViewer({
           <button
             type="button"
             onClick={() => setTab('video')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              tab === 'video' ? 'bg-white dark:bg-slate-700 text-[#2563EB] dark:text-blue-300 shadow-xs' : 'text-slate-500'
+            className={`flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer focus-ring ${
+              tab === 'video' ? 'bg-surface text-ink shadow-card' : 'text-muted'
             }`}
           >
             <Film className="w-3.5 h-3.5" />
@@ -81,13 +77,13 @@ export function QuestionMediaViewer({
           muted
           preload="metadata"
           onEnded={onVideoEnded}
-          className="w-full aspect-video rounded-2xl bg-black object-contain"
+          className="w-full aspect-video rounded-card bg-black object-contain"
         />
       ) : image && !imageFailed ? (
         <button
           type="button"
           onClick={() => setZoomed(true)}
-          className="relative w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 cursor-zoom-in"
+          className="relative w-full rounded-card overflow-hidden bg-surface shadow-card cursor-zoom-in focus-ring"
           aria-label="Rasmni kattalashtirish"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -98,33 +94,34 @@ export function QuestionMediaViewer({
             onError={() => setImageFailed(true)}
             className="w-full max-h-[42vh] md:max-h-[calc(100dvh-15rem)] object-contain"
           />
-          <span className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-900/60 text-white">
+          <span className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur">
             <ZoomIn className="w-4 h-4" />
           </span>
         </button>
       ) : image ? (
-        <div className="w-full py-8 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center text-xs font-semibold text-slate-500">
-          Rasm yuklanmadi
-        </div>
+        <div className="w-full py-8 rounded-card bg-surface-2 text-center type-caption text-muted">Rasm yuklanmadi</div>
       ) : null}
 
-      {zoomed && image && (
-        <div
-          onClick={() => setZoomed(false)}
-          className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-3 cursor-zoom-out"
-        >
-          <button
-            type="button"
+      {zoomed &&
+        image &&
+        createPortal(
+          <div
             onClick={() => setZoomed(false)}
-            aria-label="Yopish"
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+            className="fixed inset-0 z-[80] bg-black/90 animate-fade-in flex items-center justify-center p-3 cursor-zoom-out"
           >
-            <X className="w-6 h-6" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt="Savol rasmi" className="max-w-full max-h-full object-contain" />
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setZoomed(false)}
+              aria-label="Yopish"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+            >
+              <X className="w-6 h-6" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt="Savol rasmi" className="max-w-full max-h-full object-contain" />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
