@@ -146,6 +146,9 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 - **Streak chip** in a test header from 3 right answers in a row; best streak on results.
 - **Results by topic**: mixed sessions and mock exams break the score down per topic,
   weakest first, plus seconds per question.
+- **Trap questions** (study, kind `traps`): what learners most often get wrong at the first
+  try, hardest first. The row shows only while the server reports `trapQuestionCount` above
+  0, which takes 20 learners on each of at least 20 questions. No percentage is shown.
 - **Sign drill** (`SignDrillScreen`, `lib/signDrill.ts`): picture → four names from the
   same sign group. Leitner boxes with 1/3/7/14/30-day gaps; a miss returns at the end of
   the session and again next day; box 4+ counts as learned. Progress is kept on the device.

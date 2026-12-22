@@ -115,6 +115,8 @@ export type PracticeRequest =
   // "Bugungi dars": due reviews, the weakest topics, and a mix — chosen by
   // the server's learning engine.
   | { kind: 'lesson' }
+  // "Qopqonli savollar": what learners most often get wrong at the first try.
+  | { kind: 'traps' }
   | { kind: 'retry'; questions: Question[] };
 
 export interface PracticeSession {
@@ -264,4 +266,7 @@ export interface LearningProfile {
   passProbability: number | null;
   focus: TopicMastery[];
   diagnostic: DiagnosticSummary | null;
+  // Trap questions ready for this learner. 0 until enough learners have
+  // answered to know which questions are hard; missing on an older server.
+  trapQuestionCount?: number;
 }

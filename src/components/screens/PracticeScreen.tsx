@@ -60,6 +60,9 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { tit
   if (request.kind === 'lesson') {
     return { title: t('practice.lessonTitle'), subtitle: t('practice.lessonSubtitle') };
   }
+  if (request.kind === 'traps') {
+    return { title: t('traps.title'), subtitle: t('traps.session') };
+  }
   if (request.kind === 'mistakes') {
     return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
   }

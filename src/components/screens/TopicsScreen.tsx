@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpenText, Check, Play, Shuffle, Target } from 'lucide-react';
+import { ArrowLeft, BookOpenText, Check, Play, Shuffle, Target, TriangleAlert } from 'lucide-react';
 import { useApp, StudyView } from '@/context/AppContext';
 import { TicketsView } from '@/components/screens/TicketsView';
 import { SignsView } from '@/components/screens/SignsView';
@@ -16,7 +16,7 @@ import type { TopicSummary, TopicTest } from '@/types';
 import { scoreTone } from '@/lib/exam';
 
 export function TopicsScreen() {
-  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy } = useApp();
+  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy, learning, startPractice } = useApp();
   const { t, lang } = useT();
   const [query, setQuery] = useState('');
   const [openCategory, setOpenCategory] = useState<string | null>(null);
@@ -98,6 +98,19 @@ export function TopicsScreen() {
             <Skeleton key={i} className="h-16" />
           ))}
         </div>
+      )}
+
+      {/* Hidden until the server has enough answers to know the hard ones. */}
+      {!q && !!learning?.trapQuestionCount && (
+        <ListGroup>
+          <Row
+            leading={<IconTile icon={TriangleAlert} color="#D97706" />}
+            title={t('traps.title')}
+            subtitle={t('traps.subtitle')}
+            chevron
+            onClick={() => startPractice({ kind: 'traps' })}
+          />
+        </ListGroup>
       )}
 
       {topics && groups.length === 0 && <p className="type-body text-muted text-center py-6">{t('topics.notFound', { q: query })}</p>}

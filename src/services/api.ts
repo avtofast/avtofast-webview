@@ -404,6 +404,8 @@ class ApiService {
       body.ticketNumber = request.ticketNumber;
     } else if (request.kind === 'lesson') {
       body.mode = 'lesson';
+    } else if (request.kind === 'traps') {
+      body.mode = 'traps';
     } else if (request.kind === 'mistakes') {
       body.mode = 'mistake_review';
       if (request.category) body.category = request.category;
@@ -416,6 +418,10 @@ class ApiService {
       method: 'POST',
       body,
       idempotent: true,
+    }).catch((err) => {
+      // No trap questions left for now is an empty set, not a failure.
+      if (request.kind === 'traps' && err instanceof ApiError && err.status === 404) return { id: '', questions: [] };
+      throw err;
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion) };
   }
