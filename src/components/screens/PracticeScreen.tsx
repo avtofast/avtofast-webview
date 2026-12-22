@@ -339,9 +339,11 @@ export function PracticeScreen() {
 
       // A right answer needs no reading: move on by itself, to the next
       // question still unanswered, or to the results when there is none.
-      // An explanation still playing is heard out.
-      const video = scrollRef.current?.querySelector('video');
-      if (local.isCorrect && !reviewing && !player.playing && (!video || video.paused)) {
+      // An explanation still playing is heard out, and so is a video still
+      // loading; one that ended, failed or was paused is not.
+      const video = explainerOpen ? scrollRef.current?.querySelector('video') : null;
+      const watching = video && !video.ended && !video.error && !(video.paused && video.currentTime > 0);
+      if (local.isCorrect && !reviewing && !player.playing && !watching) {
         const answered = new Set([...Object.keys(answers), question.id]);
         const order = [...questions.keys()].slice(current + 1).concat([...questions.keys()].slice(0, current));
         const next = order.find((i) => !answered.has(questions[i].id));
@@ -352,7 +354,7 @@ export function PracticeScreen() {
         }, AUTO_NEXT_MS);
       }
     },
-    [session, question, answers, finished, haptic, current, questions, reviewing, repeat, player.playing],
+    [session, question, answers, finished, haptic, current, questions, reviewing, repeat, player.playing, explainerOpen],
   );
 
   // Keyboard: 1–9 or A–H to answer, arrows to move, Enter for next.
