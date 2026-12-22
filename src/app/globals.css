@@ -192,6 +192,12 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* The question area: up and down scrolls, sideways turns the question
+   (test/QuestionPager.tsx). */
+[data-question-scroll] {
+  touch-action: pan-y pinch-zoom;
+  overflow-x: hidden;
+}
 /* Question density. A question screen starts at the roomy defaults and steps
    down only as far as it must for every option to be on screen at once (see
    test/QuestionLayout.tsx). Rows never go under the 44px touch target. */

@@ -21,7 +21,43 @@ const MOCKS_TO_BE_READY = 3;
 
 const DAILY_OPTIONS = DAILY.map((d) => Number(d.id));
 
-interface ReadinessCardProps {
+// The number at the very top of home: how likely a pass is today, and how far
+// that is from ready. The only readiness number on the screen.
+export function ReadinessSummary({ dashboard, learning, className = '' }: { dashboard: Dashboard | null; learning: LearningProfile | null; className?: string }) {
+  const { t } = useT();
+  if (!dashboard) return <Skeleton className={`h-44 ${className}`} />;
+
+  // The chance of passing once it is known; until then the server's plain
+  // progress score, under its own name.
+  const pass = learning?.passProbability ?? null;
+  const pct = pass !== null ? Math.round(pass * 100) : dashboard.readinessScore;
+  const verdict = pass !== null ? passVerdict(pass, t) : null;
+  const badge = verdict ?? scoreBadge(pct, t);
+  const goal = Math.round(READY_AT * 100);
+
+  return (
+    <Card as="section" className={`flex flex-col gap-3 ${className}`} aria-label={t('ready.title')}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="type-title text-ink">{t('ready.title')}</h2>
+        <Badge tone={badge.tone}>{badge.label}</Badge>
+      </div>
+      <div className="flex items-end gap-3">
+        <div className="type-number text-ink">
+          {pct}
+          <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
+        </div>
+        <div className="type-caption text-muted pb-1 min-w-0">{pass !== null ? t('ready.chance') : t('ready.score')}</div>
+      </div>
+      {pass !== null ? (
+        <GoalTrack value={pct} goal={goal} label={t('ready.goal', { n: goal })} />
+      ) : (
+        <ProgressBar value={pct} tone={badge.tone === 'success' ? 'success' : 'brand'} />
+      )}
+    </Card>
+  );
+}
+
+interface ReadinessPlanProps {
   dashboard: Dashboard | null;
   topics: TopicSummary[] | null;
   learning: LearningProfile | null;
@@ -31,11 +67,9 @@ interface ReadinessCardProps {
   className?: string;
 }
 
-// "Am I ready for the exam?", answered in one card from top to bottom: how
-// likely a pass is today and how far that is from ready; the three things
-// that move it, each a tap away; and the day they are done at the learner's
-// pace.
-export function ReadinessCard({ dashboard, topics, learning, onTopics, onMistakes, onExam, className = '' }: ReadinessCardProps) {
+// What moves that number: three things, each a tap away, and the day they are
+// done at the learner's pace.
+export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistakes, onExam, className = '' }: ReadinessPlanProps) {
   const { t, rich, lang } = useT();
   const [daily, setDaily] = useState<number>(30);
 
@@ -59,15 +93,10 @@ export function ReadinessCard({ dashboard, topics, learning, onTopics, onMistake
     }
   };
 
-  if (!dashboard || !topics) return <Skeleton className={`h-96 ${className}`} />;
+  if (!dashboard || !topics) return <Skeleton className={`h-72 ${className}`} />;
 
-  // The chance of passing once it is known; until then the server's plain
-  // progress score, under its own name.
   const pass = learning?.passProbability ?? null;
-  const pct = pass !== null ? Math.round(pass * 100) : dashboard.readinessScore;
   const verdict = pass !== null ? passVerdict(pass, t) : null;
-  const badge = verdict ?? scoreBadge(pct, t);
-  const goal = Math.round(READY_AT * 100);
 
   const studied = topics.filter((x) => x.questionCount > 0);
   const totalTests = studied.reduce((s, x) => s + x.testCount, 0);
@@ -87,25 +116,10 @@ export function ReadinessCard({ dashboard, topics, learning, onTopics, onMistake
   const ready = pass === null || pass >= READY_AT;
 
   return (
-    <Card as="section" className={`flex flex-col gap-4 ${className}`} aria-label={t('ready.title')}>
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="type-title text-ink">{t('ready.title')}</h2>
-          <Badge tone={badge.tone}>{badge.label}</Badge>
-        </div>
-        <div className="flex items-end gap-3">
-          <div className="type-number text-ink">
-            {pct}
-            <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
-          </div>
-          <div className="type-caption text-muted pb-1 min-w-0">{pass !== null ? t('ready.chance') : t('ready.score')}</div>
-        </div>
-        {pass !== null ? (
-          <GoalTrack value={pct} goal={goal} label={t('ready.goal', { n: goal })} />
-        ) : (
-          <ProgressBar value={pct} tone={badge.tone === 'success' ? 'success' : 'brand'} />
-        )}
-        {verdict && <p className="type-caption text-body">{verdict.text}</p>}
+    <Card as="section" className={`flex flex-col gap-4 ${className}`} aria-label={t('ready.planTitle')}>
+      <div>
+        <h2 className="type-title text-ink">{t('ready.planTitle')}</h2>
+        {verdict && <p className="type-caption text-muted mt-1">{verdict.text}</p>}
       </div>
 
       <ul className="flex flex-col border-y border-line divide-y divide-line -mx-4 sm:-mx-5">

@@ -5,6 +5,7 @@ import type {
   ExamRules,
   MockExamResult,
   MockExamSession,
+  MockExamVerdict,
   PracticeAnswerResult,
   PracticeRequest,
   PracticeSession,
@@ -492,21 +493,21 @@ class ApiService {
       questions: BackendQuestion[];
     }>('/mock-exams', {
       method: 'POST',
-      body: { packId: PACK_ID, locale: this.locale, format: 'official_20' },
+      body: { packId: PACK_ID, locale: this.locale, format: 'official_20_live' },
       idempotent: true,
     });
     return {
       id: res.id,
       deadlineAt: res.deadlineAt,
       passCorrectCount: res.passCorrectCount,
-      // The exam is graded on the server; the client never shows the key
-      // before submission, so it is dropped here rather than trusted to the UI.
+      // The exam is graded on the server, one answer at a time; the client
+      // never holds the key to a question not answered yet.
       questions: (res.questions ?? []).map((q) => ({ ...toQuestion(q), correctOptionId: undefined, explanation: undefined })),
     };
   }
 
-  async submitMockAnswer(examId: string, questionId: string, choiceId: string, elapsedMs: number): Promise<void> {
-    await this.request(`/mock-exams/${examId}/answers/${encodeURIComponent(questionId)}`, {
+  async submitMockAnswer(examId: string, questionId: string, choiceId: string, elapsedMs: number): Promise<MockExamVerdict> {
+    return this.request<MockExamVerdict>(`/mock-exams/${examId}/answers/${encodeURIComponent(questionId)}`, {
       method: 'PUT',
       body: { selectedChoiceId: choiceId, elapsedMs: Math.round(elapsedMs) },
     });

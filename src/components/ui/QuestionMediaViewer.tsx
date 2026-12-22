@@ -13,10 +13,13 @@ interface QuestionMediaViewerProps {
   // situation through. It stays behind the image until the learner answers,
   // so it never gives the answer away.
   revealVideo?: boolean;
+  // Play the answer's clip straight away: after a wrong answer, seeing the
+  // situation play out for a few seconds explains more than the text does.
+  playVideo?: boolean;
   onVideoEnded?: () => void;
 }
 
-export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, onVideoEnded }: QuestionMediaViewerProps) {
+export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, playVideo = false, onVideoEnded }: QuestionMediaViewerProps) {
   const image = resolveMediaUrl(imageUrl);
   const video = resolveMediaUrl(videoUrl);
   const videoAvailable = Boolean(video) && (revealVideo || !image);
@@ -27,13 +30,13 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
   const [imageFailed, setImageFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // A new question starts on its picture. Answering only unlocks the video
-  // tab: the learner decides whether and when to watch it.
+  // A new question starts on its picture. A right answer only unlocks the
+  // clip; a wrong one plays it.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTab(image ? 'image' : 'video');
+    setTab(image && !(playVideo && video) ? 'image' : 'video');
     setImageFailed(false);
-  }, [image, video]);
+  }, [image, video, playVideo]);
 
   if (!image && !video) return null;
 
@@ -49,9 +52,11 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, o
           controls
           playsInline
           muted
+          autoPlay={playVideo}
+          poster={image}
           preload="metadata"
           onEnded={onVideoEnded}
-          className="w-full aspect-video rounded-card bg-black object-contain"
+          className="w-full h-[var(--media-h,auto)] md:h-auto md:aspect-video rounded-card bg-black object-contain"
         />
       ) : image && !imageFailed ? (
         <button

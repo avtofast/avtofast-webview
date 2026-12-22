@@ -144,6 +144,17 @@ export interface MockExamSession {
   questions: Question[];
 }
 
+// The verdict on one exam answer. The first answer is final, so
+// selectedChoiceId is the one on record even if a repeated request differs.
+export interface MockExamVerdict {
+  selectedChoiceId: string;
+  correctChoiceId: string;
+  isCorrect: boolean;
+  mistakeCount: number;
+  // One mistake over the limit: the exam is over.
+  failed: boolean;
+}
+
 export interface MockExamReviewItem {
   questionId: string;
   selectedChoiceId: string;

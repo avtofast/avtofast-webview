@@ -109,7 +109,8 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 | `ProgressRing` | `ui/ProgressRing.tsx` | track from `--ring-track` |
 | `OptionButton`, `OptionList` | `test/OptionButton.tsx` | state shown as a 2px inner ring — no layout shift; sizes come from the question density |
 | `QuestionLayout`, `QuestionText` | `test/QuestionLayout.tsx` | fits a question to the screen, see §6 |
-| `ReadinessCard` | `home/ReadinessCard.tsx` | the exam-readiness card on home |
+| `ReadinessSummary`, `ReadinessPlan` | `home/Readiness.tsx` | the readiness number at the top of home; what moves it, below the next step |
+| `QuestionPager`, `SwipeHint` | `test/QuestionPager.tsx` | sideways swipe between questions; the bottom bar's hint while there is nothing to press |
 | `Page` | `common/DeviceWrapper.tsx` | gutters, width, bottom-bar clearance |
 
 ## 6. Learning patterns
@@ -123,9 +124,22 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 - **Nothing moves after an answer** (phones): the options carry the verdict, "Why?" appears
   in the bottom bar and opens the official explanation as a sheet. From `md` the verdict and
   explanation are inline.
-- **Exam readiness** (`ReadinessCard`): one number with the goal marked on its bar, the
-  three things that move it as tappable rows, then the finish date at the chosen daily pace.
-  Home shows no second readiness number.
+- **Questions turn sideways** (`QuestionPager`): a swipe goes to the neighbour, and there is
+  no "skip" button. The numbers in the header (and the arrows from `md`) do the same with a
+  tap. A right answer moves on by itself; only a wrong one brings a "Next" button, because
+  it is meant to be read first.
+- **A wrong answer is shown, then asked again** (practice): where the question has a clip, it
+  plays at once in the picture's place (about five seconds, muted). After the last question
+  the missed ones come back until each is answered right. That round stays on the device and
+  never changes the score, which counts first answers only.
+- **The exam is live** (`MockExamScreen`, format `official_20_live`): an answer is final and
+  judged at once by the server, the header counts mistakes against the limit, and one over
+  it ends the exam. Explanations wait for the result, whose main action is to work through
+  the mistakes.
+- **Exam readiness**: the number is the first card on home (`ReadinessSummary`), with the goal
+  marked on its bar; it and the next step's button fit on one phone screen. The three things
+  that move it, as tappable rows, and the finish date at the chosen daily pace follow the
+  next step (`ReadinessPlan`). Home shows no second readiness number.
 - **Next step hero** (home): the one recommended action — due mistakes first, then the
   weakest unfinished topic, then a mock exam.
 - **Weak spots** (home): topics under 90% accuracy, one tap to their mistakes or a mixed 20.

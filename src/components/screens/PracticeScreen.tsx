@@ -15,6 +15,7 @@ import { OptionButton, OptionList, OptionState, optionLetter } from '@/component
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
+import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
 import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
 import { useT, type Lang, type TFunction } from '@/i18n';
@@ -31,6 +32,15 @@ interface AnswerRecord {
   correctChoiceId?: string;
   explanation?: string;
   reference?: string;
+}
+
+// The questions missed, once more, straight after the last one: each comes
+// back until it is answered right. It is learning, not grading, so it stays
+// on the device and never touches the score. Entries are copies with ids of
+// their own, because the same question can be in the round several times.
+interface RepeatRound {
+  questions: Question[];
+  answers: Record<string, AnswerRecord>;
 }
 
 function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { title: string; subtitle: string } {
@@ -64,7 +74,9 @@ export function PracticeScreen() {
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [loadError, setLoadError] = useState<'empty' | 'failed' | null>(null);
   const [current, setCurrent] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({});
+  const [firstAnswers, setAnswers] = useState<Record<string, AnswerRecord>>({});
+  const [repeat, setRepeat] = useState<RepeatRound | null>(null);
+  const [repeated, setRepeated] = useState(false);
   const [finished, setFinished] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
@@ -91,6 +103,8 @@ export function PracticeScreen() {
     setLoadError(null);
     setCurrent(0);
     setAnswers({});
+    setRepeat(null);
+    setRepeated(false);
     setFinished(false);
     setReviewing(false);
     completed.current = false;
@@ -121,6 +135,12 @@ export function PracticeScreen() {
     return cancelAutoNext;
   }, [practiceRequest, load]);
 
+  const questions = useMemo(() => repeat?.questions ?? session?.questions ?? [], [repeat, session]);
+  const answers = repeat?.answers ?? firstAnswers;
+  const total = questions.length;
+  const question: Question | undefined = questions[current];
+  const questionId = question?.id;
+
   // Each question starts its own clock, at the top of the page, with its
   // explanation closed.
   useEffect(() => {
@@ -128,11 +148,8 @@ export function PracticeScreen() {
     scrollRef.current?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExplainOpen(false);
-  }, [current, session]);
+  }, [questionId, session]);
 
-  const questions = useMemo(() => session?.questions ?? [], [session]);
-  const total = questions.length;
-  const question: Question | undefined = questions[current];
   const answer = question ? answers[question.id] : undefined;
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
@@ -140,22 +157,45 @@ export function PracticeScreen() {
   const streak = useMemo(() => streaks(answers), [answers]);
 
   const markCompleted = useCallback(() => {
-    if (!session?.id || completed.current || answeredCount === 0) return;
+    if (!session?.id || repeat || completed.current || answeredCount === 0) return;
     completed.current = true;
     api.completePractice(session.id).catch((err) => {
       completed.current = false;
       console.warn('practice: complete failed', err);
     });
-  }, [session, answeredCount]);
+  }, [session, repeat, answeredCount]);
+
+  // Every question answered, some of them wrong: those come back before the
+  // results do. A test ended early goes straight to its results.
+  const toRepeat = useMemo(
+    () =>
+      repeat || reviewing || answeredCount < total
+        ? []
+        : questions.flatMap((q) => {
+            const a = answers[q.id];
+            if (a.isCorrect || !a.correctChoiceId) return [];
+            return [{ ...q, id: `${q.id}#again`, correctOptionId: a.correctChoiceId, explanation: a.explanation, reference: a.reference }];
+          }),
+    [repeat, reviewing, answeredCount, total, questions, answers],
+  );
 
   const finish = useCallback(() => {
     cancelAutoNext();
     setConfirmFinish(false);
+    markCompleted();
+    setCurrent(0);
+    if (toRepeat.length > 0) {
+      setRepeat({ questions: toRepeat, answers: {} });
+      return;
+    }
+    if (repeat) {
+      setRepeated(answeredCount === total);
+      setRepeat(null);
+    }
     setFinished(true);
     setReviewing(false);
-    markCompleted();
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [markCompleted]);
+  }, [markCompleted, toRepeat, repeat, answeredCount, total]);
 
   // The auto-advance timer outlives the render that set it; it must call the
   // finish of the moment it fires, which knows every answer given since.
@@ -181,7 +221,7 @@ export function PracticeScreen() {
   );
 
   const goNext = useCallback(() => {
-    if (current < total - 1) {
+    if (current < total - 1 && (reviewing || answeredCount < total)) {
       goTo(current + 1);
       return;
     }
@@ -212,13 +252,22 @@ export function PracticeScreen() {
         explanation: question.explanation,
         reference: question.reference,
       };
-      setAnswers((prev) => ({ ...prev, [question.id]: local }));
+      if (repeat) {
+        setRepeat((r) => {
+          if (!r) return r;
+          // Missed again: it goes to the end of the round.
+          const more = local.isCorrect ? [] : [{ ...question, id: `${question.id}+` }];
+          return { questions: [...r.questions, ...more], answers: { ...r.answers, [question.id]: local } };
+        });
+      } else {
+        setAnswers((prev) => ({ ...prev, [question.id]: local }));
+      }
       if (known) haptic(local.isCorrect ? 'success' : 'error');
 
       // The server grades too, and its verdict is the one that counts — it
       // also files the mistake for spaced review. A retry has no server
       // session: it is the same questions again, already on record.
-      if (session.id) {
+      if (session.id && !repeat) {
         api
           .submitPracticeAnswer(session.id, question.id, choiceId, elapsed)
           .then((res) => {
@@ -251,7 +300,7 @@ export function PracticeScreen() {
         }, AUTO_NEXT_MS);
       }
     },
-    [session, question, answers, finished, haptic, current, questions, reviewing],
+    [session, question, answers, finished, haptic, current, questions, reviewing, repeat],
   );
 
   // Keyboard: 1–9 or A–H to answer, arrows to move, Enter for next.
@@ -289,7 +338,11 @@ export function PracticeScreen() {
 
   if (!practiceRequest) return null;
 
-  const { title, subtitle } = sessionTitle(practiceRequest, t, lang);
+  const { title, subtitle } = repeat
+    ? { title: t('practice.repeatTitle'), subtitle: t('practice.repeatSubtitle') }
+    : sessionTitle(practiceRequest, t, lang);
+  const lastStep = !reviewing && (current === total - 1 || answeredCount === total);
+  const finishLabel = toRepeat.length > 0 ? t('practice.toRepeat') : t('practice.finishTest');
 
   const navStates: NavCellState[] = questions.map((q) => {
     const a = answers[q.id];
@@ -321,7 +374,7 @@ export function PracticeScreen() {
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4`}>
           <div className={QUESTION_HEADER_ROW}>
-            <IconButton label={t('practice.exitAria')} onClick={close} className="-ml-2">
+            <IconButton label={t('practice.exitAria')} onClick={repeat ? finish : close} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
@@ -389,6 +442,7 @@ export function PracticeScreen() {
               bestStreak={streak.best}
               questions={questions}
               answers={answers}
+              repeated={repeated}
               onReview={(i) => {
                 setReviewing(true);
                 setFinished(false);
@@ -396,7 +450,7 @@ export function PracticeScreen() {
               }}
               onRetry={() => startPractice({ ...practiceRequest })}
               onMistakes={
-                wrongCount > 0
+                wrongCount > 0 && !repeated
                   ? () => startPractice({ kind: 'retry', questions: questions.filter((q) => answers[q.id] && !answers[q.id].isCorrect) })
                   : undefined
               }
@@ -413,11 +467,12 @@ export function PracticeScreen() {
               onClose={close}
             />
           ) : question ? (
-            <div key={question.id} className="animate-rise-in">
+            <QuestionPager index={current} onPrev={current > 0 ? () => goTo(current - 1) : undefined} onNext={goNext}>
               <QuestionLayout
+                key={question.id}
                 media={
                   question.imageUrl || question.videoUrl ? (
-                    <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(answer)} />
+                    <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(answer)} playVideo={Boolean(answer && !answer.isCorrect && !reviewing)} />
                   ) : null
                 }
               >
@@ -453,11 +508,11 @@ export function PracticeScreen() {
                     open={explainOpen}
                     onOpenChange={setExplainOpen}
                     onNext={goNext}
-                    nextLabel={current < total - 1 ? undefined : reviewing ? t('practice.backToResults') : t('practice.finishTest')}
+                    nextLabel={lastStep ? finishLabel : reviewing && current === total - 1 ? t('practice.backToResults') : undefined}
                   />
                 )}
               </QuestionLayout>
-            </div>
+            </QuestionPager>
           ) : null}
         </div>
       </div>
@@ -466,33 +521,44 @@ export function PracticeScreen() {
       {session && !finished && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_FOOTER}`}>
-            <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
-              <ArrowLeft className="w-5 h-5" />
-            </IconButton>
+            <span className="hidden md:contents">
+              <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
+                <ArrowLeft className="w-5 h-5" />
+              </IconButton>
+            </span>
             <KeyHints />
             {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
-            <Button
-              className="flex-1 min-w-0 md:flex-none md:w-80"
-              variant={current === total - 1 && !reviewing ? 'success' : answer || reviewing ? 'primary' : 'secondary'}
-              onClick={goNext}
-              icon={current === total - 1 && !reviewing ? <Check className="w-5 h-5" /> : undefined}
-              trailing={current < total - 1 ? <ArrowRight className="w-5 h-5" /> : undefined}
-            >
-              {current < total - 1 ? (
-                answer ? (
-                  <>
-                    <span className="md:hidden">{t('common.next')}</span>
-                    <span className="hidden md:inline">{t('common.nextQuestion')}</span>
-                  </>
-                ) : (
-                  t('practice.skip')
-                )
-              ) : reviewing ? (
-                t('practice.backToResults')
-              ) : (
-                t('practice.finishTest')
-              )}
-            </Button>
+            {/* Nothing to press before an answer: a swipe moves on. A right
+                answer moves on by itself; a wrong one waits to be read. */}
+            {lastStep && (answeredCount === total || !repeat) ? (
+              <Button
+                className="flex-1 min-w-0 md:flex-none md:w-80"
+                // Loud only once there is nothing left to answer.
+                variant={answeredCount < total ? 'secondary' : toRepeat.length > 0 ? 'primary' : 'success'}
+                icon={toRepeat.length > 0 ? <RotateCcw className="w-5 h-5" /> : <Check className="w-5 h-5" />}
+                onClick={goNext}
+              >
+                {finishLabel}
+              </Button>
+            ) : reviewing && current === total - 1 ? (
+              <Button className="flex-1 min-w-0 md:flex-none md:w-80" onClick={goNext}>
+                {t('practice.backToResults')}
+              </Button>
+            ) : reviewing || (answer && !answer.isCorrect) ? (
+              <Button className="flex-1 min-w-0 md:flex-none md:w-80" trailing={<ArrowRight className="w-5 h-5" />} onClick={goNext}>
+                <span className="md:hidden">{t('common.next')}</span>
+                <span className="hidden md:inline">{t('common.nextQuestion')}</span>
+              </Button>
+            ) : (
+              <>
+                <SwipeHint />
+                <span className="hidden md:contents">
+                  <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" className="ml-auto" onClick={goNext}>
+                    <ArrowRight className="w-5 h-5" />
+                  </IconButton>
+                </span>
+              </>
+            )}
           </div>
         </footer>
       )}
@@ -592,6 +658,8 @@ interface ResultsViewProps {
   bestStreak: number;
   questions: Question[];
   answers: Record<string, AnswerRecord>;
+  // The misses were worked through until each was answered right.
+  repeated: boolean;
   onReview: (index: number) => void;
   onRetry: () => void;
   onMistakes?: () => void;
@@ -609,6 +677,7 @@ function ResultsView({
   bestStreak,
   questions,
   answers,
+  repeated,
   onReview,
   onRetry,
   onMistakes,
@@ -678,6 +747,11 @@ function ResultsView({
             ]}
           />
         </div>
+        {repeated && (
+          <Badge tone="success" icon={<Check className="w-3.5 h-3.5" strokeWidth={3} />}>
+            {t('practice.repeated')}
+          </Badge>
+        )}
         {bestStreak >= 3 && (
           <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
             {t('practice.bestStreak', { n: bestStreak })}

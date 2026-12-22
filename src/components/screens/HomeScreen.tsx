@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { categoryMeta, topicTitle } from '@/data/categories';
 import { useT, type Lang, type TFunction } from '@/i18n';
-import { ReadinessCard } from '@/components/home/ReadinessCard';
+import { ReadinessPlan, ReadinessSummary } from '@/components/home/Readiness';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, type Tone } from '@/components/ui/Surface';
@@ -151,7 +151,7 @@ export function HomeScreen() {
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="type-caption text-muted">{greeting(t)}</p>
-          <h1 className="type-h1 sm:type-display text-ink">{user?.first_name ? t('home.hello', { name: user.first_name }) : t('home.helloAnon')}</h1>
+          <h1 className="type-title sm:type-display text-ink truncate">{user?.first_name ? t('home.hello', { name: user.first_name }) : t('home.helloAnon')}</h1>
         </div>
         <button
           type="button"
@@ -174,17 +174,22 @@ export function HomeScreen() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+        {/* The one number, first */}
+        <ReadinessSummary className="lg:col-span-2" dashboard={dashboard} learning={learning} />
+
         {/* Next step — the one thing to do now */}
-        <Card float className="lg:col-span-3 flex flex-col gap-5 !p-5 sm:!p-6">
+        <Card float className="lg:col-span-3 flex flex-col gap-3 sm:gap-5 !p-5 sm:!p-6">
           {next ? (
             <>
               <div className="flex items-start justify-between gap-3">
                 <Badge tone={next.tone}>{next.eyebrow}</Badge>
-                <IconTile icon={next.icon} color={next.color ?? '#2563EB'} size={44} />
+                <span className="hidden sm:block">
+                  <IconTile icon={next.icon} color={next.color ?? '#2563EB'} size={44} />
+                </span>
               </div>
-              <div className="-mt-2">
-                <h2 className="type-display text-ink">{next.title}</h2>
-                <p className="type-body text-muted mt-2 max-w-md">{next.description}</p>
+              <div className="sm:-mt-2">
+                <h2 className="type-h1 sm:type-display text-ink">{next.title}</h2>
+                <p className="type-body text-muted mt-1 sm:mt-2 max-w-md">{next.description}</p>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-muted">
                 {next.meta.map((m, i) => (
@@ -213,9 +218,9 @@ export function HomeScreen() {
           )}
         </Card>
 
-        {/* The one number, what moves it, and when it is there */}
-        <ReadinessCard
-          className="lg:col-span-2"
+        {/* What moves the number, and when it is there */}
+        <ReadinessPlan
+          className="lg:col-span-5"
           dashboard={dashboard}
           topics={topics}
           learning={learning}
