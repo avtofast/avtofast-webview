@@ -4,8 +4,15 @@ import React, { useEffect, useRef } from 'react';
 import { BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { AudioExplanation } from '@/components/test/AudioExplanation';
+import { AudioExplanation, LockedAudio, type SpokenPlayer } from '@/components/test/AudioExplanation';
 import { useT } from '@/i18n';
+
+export interface SpokenExplanation {
+  player: SpokenPlayer;
+  // Set once the trial is over: opens the subscription instead of playing.
+  onLocked?: () => void;
+  onTrial: boolean;
+}
 
 interface AnswerFeedbackProps {
   isCorrect: boolean;
@@ -14,7 +21,7 @@ interface AnswerFeedbackProps {
   explanation?: string;
   reference?: string;
   // The same explanation in plain spoken words, where one is recorded.
-  audioUrl?: string;
+  audio?: SpokenExplanation;
   // Whether the official explanation is showing. Owned by the screen so a new
   // question can close it and the keyboard can toggle it.
   open: boolean;
@@ -37,7 +44,7 @@ export function AnswerFeedback({
   correctText,
   explanation,
   reference,
-  audioUrl,
+  audio,
   open,
   onOpenChange,
   onEnd,
@@ -107,7 +114,7 @@ export function AnswerFeedback({
         {/* Wide screens: inline, under the options. */}
         {hasExplanation && open && (
           <div className="animate-rise-in">
-            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audioUrl={audioUrl} />
+            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audio={audio} />
           </div>
         )}
       </div>
@@ -140,19 +147,28 @@ export function AnswerFeedback({
           </div>
         }
       >
-        <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audioUrl={audioUrl} />
+        <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audio={audio} />
       </BottomSheet>
     </>
   );
 }
 
 // "Why?" in a phone's bottom bar after a wrong answer: opens the official
-// explanation, beside the button that moves on.
-export function WhyButton({ onClick }: { onClick: () => void }) {
+// explanation. `wide` takes the middle of the bar by itself; `tight` leaves
+// room for the button that ends the test, and on the narrowest phones is an
+// icon.
+export function WhyButton({ onClick, look }: { onClick: () => void; look?: 'wide' | 'tight' }) {
   const { t } = useT();
+  const cls = { wide: 'flex-1 min-w-0', tight: 'shrink-0 !px-2.5 !text-[15px]' };
   return (
-    <Button variant="secondary" className="md:hidden !px-4 animate-rise-in" icon={<BookOpenText className="w-[18px] h-[18px]" />} onClick={onClick}>
-      {t('feedback.whyShort')}
+    <Button
+      variant="secondary"
+      className={`md:hidden animate-rise-in ${look ? cls[look] : '!px-4'}`}
+      icon={<BookOpenText className={`w-[18px] h-[18px] shrink-0 ${look === 'tight' ? 'min-[340px]:hidden' : ''}`} />}
+      aria-label={t('feedback.whyShort')}
+      onClick={onClick}
+    >
+      <span className={look === 'tight' ? 'max-[339px]:hidden' : ''}>{t('feedback.whyShort')}</span>
     </Button>
   );
 }
@@ -162,13 +178,13 @@ export function ExplanationBody({
   correctText,
   explanation,
   reference,
-  audioUrl,
+  audio,
 }: {
   correctLetter?: string;
   correctText?: string;
   explanation: string;
   reference?: string;
-  audioUrl?: string;
+  audio?: SpokenExplanation;
 }) {
   const { t } = useT();
   return (
@@ -179,7 +195,14 @@ export function ExplanationBody({
           <span className="text-[15px] font-medium text-ink leading-snug pt-0.5">{correctText}</span>
         </div>
       )}
-      {audioUrl && <AudioExplanation src={audioUrl} />}
+      {audio?.onLocked ? (
+        <LockedAudio onClick={audio.onLocked} />
+      ) : audio ? (
+        <div className="flex flex-col gap-1.5">
+          <AudioExplanation player={audio.player} />
+          {audio.onTrial && <p className="px-1 type-caption text-muted">{t('explainer.trial')}</p>}
+        </div>
+      ) : null}
       <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">
         <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
           <BookOpenText className="w-3.5 h-3.5" />

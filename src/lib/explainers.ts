@@ -11,7 +11,9 @@ export interface Explainer {
 }
 
 export function explainerFor(questionId: string | undefined, lang: Lang): Explainer | undefined {
-  if (!questionId || !EXPLAINED.has(questionId)) return undefined;
-  const base = `/explainers/${questionId}-${lang}`;
+  // A missed question comes back as "<id>#again", then "<id>#again+".
+  const id = questionId?.split('#')[0];
+  if (!id || !EXPLAINED.has(id)) return undefined;
+  const base = `/explainers/${id}-${lang}`;
   return { videoUrl: `${base}.mp4`, audioUrl: `${base}.m4a` };
 }

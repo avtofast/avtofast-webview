@@ -242,6 +242,8 @@ export const uz = {
   'question.swipe': 'Boshqa savolga suring',
   'question.more': "Pastda yana javoblar bor",
   'explainer.watch': "Videoda ko'rish",
+  'explainer.failed': 'Audio yuklanmadi. Internetni tekshiring',
+  'explainer.trial': 'Dastlabki 3 kun bepul',
   'explainer.listen': 'Izohni tinglash',
   'explainer.pause': "To'xtatish",
   'media.image': 'Rasm',
@@ -249,6 +251,21 @@ export const uz = {
   'media.zoom': 'Rasmni kattalashtirish',
   'media.alt': 'Savol rasmi',
   'media.failed': 'Rasm yuklanmadi',
+
+  // --- Premium ---
+  'premium.title': 'Avtofast Premium',
+  'premium.lead': "Bepul sinov davringiz tugadi. Premium bilan xatongizni ko'rib va eshitib tushunasiz.",
+  'premium.video': "Vaziyatni ko'rsatib beradigan qisqa videolar",
+  'premium.audio': 'Oddiy tilda aytilgan audio izohlar',
+  'premium.langs': "O'zbek va rus tillarida",
+  'premium.days': '{n} kun',
+  'premium.perDay': "Kuniga {price} so'm",
+  'premium.price': "{price} so'm",
+  'premium.recommended': 'Tavsiya',
+  'premium.plansFailed': "Narxlar yuklanmadi. Internetni tekshirib, qayta oching.",
+  'premium.alwaysFree': "Mavzu testlari, Xatolarim, Sinov imtihon va rasmiy izohlar doim bepul.",
+  'premium.paySoon': "To'lov tez orada ochiladi",
+  'premium.back': 'Testga qaytish',
 
   // --- Mock exam ---
   'exam.title': 'Imtihon',

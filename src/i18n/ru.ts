@@ -264,6 +264,8 @@ export const ru: Record<MessageKey, Entry> = {
   'question.swipe': 'Листайте вбок',
   'question.more': 'Ниже есть ещё ответы',
   'explainer.watch': 'Смотреть разбор',
+  'explainer.failed': 'Аудио не загрузилось. Проверьте интернет',
+  'explainer.trial': 'Первые 3 дня бесплатно',
   'explainer.listen': 'Послушать объяснение',
   'explainer.pause': 'Пауза',
   'media.image': 'Рисунок',
@@ -271,6 +273,21 @@ export const ru: Record<MessageKey, Entry> = {
   'media.zoom': 'Увеличить изображение',
   'media.alt': 'Изображение к вопросу',
   'media.failed': 'Изображение не загрузилось',
+
+  // --- Premium ---
+  'premium.title': 'Avtofast Premium',
+  'premium.lead': 'Бесплатный пробный период закончился. С Premium вы увидите и услышите, в чём ошибка.',
+  'premium.video': 'Короткие видео, где показана вся ситуация',
+  'premium.audio': 'Аудиообъяснения простыми словами',
+  'premium.langs': 'На узбекском и русском языках',
+  'premium.days': p('{n} день', '{n} дня', '{n} дней'),
+  'premium.perDay': '{price} сум в день',
+  'premium.price': '{price} сум',
+  'premium.recommended': 'Советуем',
+  'premium.plansFailed': 'Цены не загрузились. Проверьте интернет и откройте снова.',
+  'premium.alwaysFree': 'Тесты по темам, «Мои ошибки», пробный экзамен и официальные пояснения всегда бесплатны.',
+  'premium.paySoon': 'Оплата скоро откроется',
+  'premium.back': 'Вернуться к тесту',
 
   // --- Mock exam ---
   'exam.title': 'Экзамен',

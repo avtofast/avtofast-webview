@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Dashboard, LearningProfile, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
+import type { Dashboard, ExplainerAccess, LearningProfile, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
@@ -30,6 +30,9 @@ interface AppContextType {
   // What the learner knows (GET /me/learning); null until loaded. A missing
   // diagnostic means the placement test has not been taken yet.
   learning: LearningProfile | null;
+  // Whether the audio and video explanations are open to this learner. Null
+  // while unknown, which locks nobody out.
+  explainerAccess: ExplainerAccess | null;
   // The placement test runs full-screen too.
   diagnosticOpen: boolean;
   openDiagnostic: () => void;
@@ -78,12 +81,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [signDrill, setSignDrill] = useState<{ group?: string } | null>(null);
   const [learning, setLearning] = useState<LearningProfile | null>(null);
+  const [explainerAccess, setExplainerAccess] = useState<ExplainerAccess | null>(null);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const loadAccess = useCallback(() => {
+    api
+      .getExplainerAccess()
+      .then((a) => setExplainerAccess(a ?? null))
+      .catch((err) => console.warn('API: access failed', err));
+  }, []);
+
   const refresh = useCallback(async () => {
+    loadAccess();
     try {
       const [d, t, k] = await Promise.all([api.getDashboard(), api.getTopics(), api.getTickets()]);
       setDashboard(d);
@@ -100,7 +112,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .getLearning()
       .then(setLearning)
       .catch((err) => console.warn('API: learning profile failed', err));
-  }, []);
+  }, [loadAccess]);
 
   useEffect(() => {
     try {
@@ -135,6 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSession(api.sessionKind());
     setDashboard(null);
     setLearning(null);
+    setExplainerAccess(null);
     refresh();
     // What the learner chose before signing in — the goal and the language —
     // goes to their account now that there is one.
@@ -160,6 +173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTopics(null);
     setTickets(null);
     setLearning(null);
+    setExplainerAccess(null);
     setPracticeRequest(null);
     setDiagnosticOpen(false);
     setSession(null);
@@ -211,8 +225,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (request: PracticeRequest) => {
       haptic('medium');
       setPracticeRequest(request);
+      // Tests follow one another without passing home, and the trial can end
+      // between two of them.
+      loadAccess();
     },
-    [haptic],
+    [haptic, loadAccess],
   );
 
   const closePractice = useCallback(() => {
@@ -283,6 +300,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startPractice,
         closePractice,
         learning,
+        explainerAccess,
         diagnosticOpen,
         openDiagnostic,
         closeDiagnostic,

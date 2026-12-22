@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Flame, Play, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Flame, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { api } from '@/services/api';
@@ -15,6 +15,9 @@ import { Badge, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, Skel
 import { OptionButton, OptionList, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
+import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
+import { useSpokenAudio } from '@/components/test/AudioExplanation';
+import { PremiumSheet } from '@/components/premium/PremiumSheet';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
@@ -23,6 +26,10 @@ import { useT, type Lang, type TFunction } from '@/i18n';
 
 // Long enough to see the green, short enough not to wait for it.
 const AUTO_NEXT_MS = 800;
+
+// May share a phone's bar with the two icons and "Why?", so its words can
+// take two lines there.
+const END_BUTTON = 'flex-1 min-w-0 !px-2 !text-[15px] !whitespace-normal leading-tight md:flex-none md:w-80 md:!text-base';
 
 interface AnswerRecord {
   choiceId: string;
@@ -71,7 +78,7 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { tit
 }
 
 export function PracticeScreen() {
-  const { practiceRequest, closePractice, startPractice, topics, ticketCount } = useApp();
+  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, showToast } = useApp();
   const { haptic } = useTelegram();
   const { t, rich, lang } = useT();
 
@@ -86,6 +93,7 @@ export function PracticeScreen() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainerOpen, setExplainerOpen] = useState(false);
+  const [premiumOpen, setPremiumOpen] = useState(false);
 
   const shownAt = useRef(0);
   const completed = useRef(false);
@@ -157,21 +165,45 @@ export function PracticeScreen() {
   }, [questionId, session]);
 
   const answer = question ? answers[question.id] : undefined;
-  const explainer = answer ? explainerFor(question?.id, lang) : undefined;
+  // Open before the answer too: hearing the rule first is a way to learn it.
+  const explainer = explainerFor(question?.id, lang);
+  const locked = explainerAccess?.state === 'locked';
+  const { player, element: audioElement } = useSpokenAudio(finished || locked ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = answeredCount - correctCount;
   const streak = useMemo(() => streaks(answers), [answers]);
 
-  // One voice at a time: the sheet has its own audio.
+  // One voice at a time: the video has its own.
   const openExplainer = (open: boolean) => {
     cancelAutoNext();
-    if (open) scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (open) {
+      player.pause();
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     setExplainerOpen(open);
   };
   const openWhy = (open: boolean) => {
     if (open) setExplainerOpen(false);
     setExplainOpen(open);
+  };
+  const openPremium = () => {
+    cancelAutoNext();
+    haptic('light');
+    setPremiumOpen(true);
+  };
+  const onAudio = () => {
+    if (locked) return openPremium();
+    // After a right answer the next question is already on its way; asking
+    // for the explanation is asking to stay.
+    cancelAutoNext();
+    setExplainerOpen(false);
+    player.toggle();
+  };
+  const onVideo = () => {
+    if (locked) return openPremium();
+    setExplainOpen(false);
+    openExplainer(!explainerOpen);
   };
 
   const markCompleted = useCallback(() => {
@@ -307,7 +339,9 @@ export function PracticeScreen() {
 
       // A right answer needs no reading: move on by itself, to the next
       // question still unanswered, or to the results when there is none.
-      if (local.isCorrect && !reviewing) {
+      // An explanation still playing is heard out.
+      const video = scrollRef.current?.querySelector('video');
+      if (local.isCorrect && !reviewing && !player.playing && (!video || video.paused)) {
         const answered = new Set([...Object.keys(answers), question.id]);
         const order = [...questions.keys()].slice(current + 1).concat([...questions.keys()].slice(0, current));
         const next = order.find((i) => !answered.has(questions[i].id));
@@ -318,14 +352,14 @@ export function PracticeScreen() {
         }, AUTO_NEXT_MS);
       }
     },
-    [session, question, answers, finished, haptic, current, questions, reviewing, repeat],
+    [session, question, answers, finished, haptic, current, questions, reviewing, repeat, player.playing],
   );
 
   // Keyboard: 1–9 or A–H to answer, arrows to move, Enter for next.
   useEffect(() => {
     if (!session || finished) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || confirmFinish) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || confirmFinish || premiumOpen) return;
       const q = questions[current];
       if (!q) return;
       const key = e.key.toLowerCase();
@@ -352,7 +386,7 @@ export function PracticeScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [session, finished, questions, current, answers, explainOpen, confirmFinish, select, goNext, goTo, close]);
+  }, [session, finished, questions, current, answers, explainOpen, confirmFinish, premiumOpen, select, goNext, goTo, close]);
 
   if (!practiceRequest) return null;
 
@@ -361,6 +395,10 @@ export function PracticeScreen() {
     : sessionTitle(practiceRequest, t, lang);
   const lastStep = !reviewing && (current === total - 1 || answeredCount === total);
   const finishLabel = toRepeat.length > 0 ? t('practice.toRepeat') : t('practice.finishTest');
+
+  // The middle of the bar: what ends the test, "Why?", both, or the hint.
+  const ends = lastStep && (answeredCount === total || !repeat) ? 'finish' : reviewing && current === total - 1 ? 'back' : null;
+  const why = Boolean(answer && !answer.isCorrect && answer.explanation);
 
   const navStates: NavCellState[] = questions.map((q) => {
     const a = answers[q.id];
@@ -495,9 +533,9 @@ export function PracticeScreen() {
                       videoUrl={question.videoUrl}
                       revealVideo={Boolean(answer)}
                       playVideo={Boolean(answer && !answer.isCorrect && !reviewing)}
-                      explainerUrl={explainer?.videoUrl}
+                      // Locked: the question keeps the free clip it had.
+                      explainerUrl={locked ? undefined : explainer?.videoUrl}
                       explainerOpen={explainerOpen}
-                      onExplainerOpenChange={openExplainer}
                     />
                   ) : null
                 }
@@ -531,7 +569,13 @@ export function PracticeScreen() {
                     correctText={question.options.find((o) => o.id === answer.correctChoiceId)?.text}
                     explanation={answer.explanation}
                     reference={answer.reference}
-                    audioUrl={explainer?.audioUrl}
+                    audio={
+                      explainer && {
+                        player,
+                        onLocked: locked ? openPremium : undefined,
+                        onTrial: explainerAccess?.state === 'trial',
+                      }
+                    }
                     open={explainOpen}
                     onOpenChange={openWhy}
                     onEnd={lastStep || (reviewing && current === total - 1) ? goNext : undefined}
@@ -553,41 +597,49 @@ export function PracticeScreen() {
                 <ArrowLeft className="w-5 h-5" />
               </IconButton>
             </span>
+            {/* Audio and video at the two ends, where the question has them. */}
+            {explainer && <AudioButton locked={locked} player={player} onClick={onAudio} />}
             <KeyHints />
-            {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => openWhy(true)} />}
+            {why && <WhyButton look={!ends ? 'wide' : explainer ? 'tight' : undefined} onClick={() => openWhy(true)} />}
             {/* No "next" button: a swipe moves on. A right answer moves on by
                 itself; a wrong one waits to be read. */}
-            {lastStep && (answeredCount === total || !repeat) ? (
+            {ends === 'finish' ? (
               <Button
-                className="flex-1 min-w-0 md:flex-none md:w-80"
+                className={END_BUTTON}
                 // Loud only once there is nothing left to answer.
                 variant={answeredCount < total ? 'secondary' : toRepeat.length > 0 ? 'primary' : 'success'}
-                icon={toRepeat.length > 0 ? <RotateCcw className="w-5 h-5" /> : <Check className="w-5 h-5" />}
+                icon={
+                  <span className={why && explainer ? 'hidden md:block' : 'shrink-0'}>
+                    {toRepeat.length > 0 ? <RotateCcw className="w-5 h-5" /> : <Check className="w-5 h-5" />}
+                  </span>
+                }
                 onClick={goNext}
               >
                 {finishLabel}
               </Button>
-            ) : reviewing && current === total - 1 ? (
-              <Button className="flex-1 min-w-0 md:flex-none md:w-80" onClick={goNext}>
+            ) : ends === 'back' ? (
+              <Button className={END_BUTTON} onClick={goNext}>
                 {t('practice.backToResults')}
               </Button>
-            ) : explainer && answer && !answer.isCorrect && !explainerOpen ? (
-              <Button className="flex-1 min-w-0 md:flex-none md:w-80 animate-rise-in" icon={<Play className="w-5 h-5" />} onClick={() => openExplainer(true)}>
-                {t('explainer.watch')}
-              </Button>
             ) : (
-              <>
-                <SwipeHint />
+              !why && <SwipeHint />
+            )}
+            <span className="contents md:flex md:items-center md:gap-3 md:ml-auto">
+              {explainer && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
+              {!ends && (
                 <span className="hidden md:contents">
-                  <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" className="ml-auto" onClick={goNext}>
+                  <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" onClick={goNext}>
                     <ArrowRight className="w-5 h-5" />
                   </IconButton>
                 </span>
-              </>
-            )}
+              )}
+            </span>
+            {audioElement}
           </div>
         </footer>
       )}
+
+      <PremiumSheet isOpen={premiumOpen} onClose={() => setPremiumOpen(false)} />
 
       <BottomSheet
         isOpen={confirmFinish}

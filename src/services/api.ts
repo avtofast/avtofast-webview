@@ -1,11 +1,13 @@
 import type {
   Dashboard,
   DiagnosticSummary,
+  ExplainerAccess,
   LearningProfile,
   ExamRules,
   MockExamResult,
   MockExamSession,
   MockExamVerdict,
+  Plan,
   PracticeAnswerResult,
   PracticeRequest,
   PracticeSession,
@@ -387,6 +389,17 @@ class ApiService {
 
   async getTickets(): Promise<Ticket[]> {
     const res = await this.request<{ items: Ticket[] }>(`/tickets?packId=${PACK_ID}`);
+    return res.items ?? [];
+  }
+
+  // Undefined from a server that does not know about the trial yet.
+  async getExplainerAccess(): Promise<ExplainerAccess | undefined> {
+    const res = await this.request<{ explainers?: ExplainerAccess }>('/entitlements');
+    return res.explainers;
+  }
+
+  async getPlans(): Promise<Plan[]> {
+    const res = await this.request<{ items: Plan[] }>('/plans');
     return res.items ?? [];
   }
 

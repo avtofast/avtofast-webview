@@ -270,3 +270,17 @@ export interface LearningProfile {
   // answered to know which questions are hard; missing on an older server.
   trapQuestionCount?: number;
 }
+
+// Whether this learner can open the audio and video explanations.
+export interface ExplainerAccess {
+  state: 'premium' | 'trial' | 'locked';
+  trialEndsAt: string;
+}
+
+export interface Plan {
+  id: number;
+  code: string;
+  durationDays: number;
+  priceUzs: number;
+  highlight: boolean;
+}

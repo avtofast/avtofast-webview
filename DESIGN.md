@@ -128,10 +128,18 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   no "skip" button. The numbers in the header (and the arrows from `md`) do the same with a
   tap. There is no "Next" button either: a right answer moves on by itself, a wrong one
   stays to be read until the learner swipes. A button appears only where the test ends.
-- **Explainers speak only when asked.** Where a question has a spoken explanation, a wrong
-  answer offers it as the bar's one blue button; it plays with sound in the picture's own
-  box. The same voice alone sits in the "Nega?" sheet above the official text. That text
-  stays free and is never locked.
+- **Audio and video at the two ends of the bar** (`ExplainerButtons`): round 52px icons,
+  headphones left, play right, only on questions whose explanation is recorded. They work
+  before the answer as well as after it. Playing: solid blue, pause with a progress ring, or
+  a picture icon that brings the picture back. A right answer does not move on while one
+  plays, and a tap after a right answer cancels the move. Free for the learner's first 3
+  days, then a small lock, and a tap opens `PremiumSheet`. Older silent clips keep their own
+  button on the picture and stay free. Nothing speaks before a tap, and only one voice at a
+  time (`useSpokenAudio`, shared with the row in "Nega?"). The official text in "Nega?" is
+  never locked.
+- **Subscription sheet** (`PremiumSheet`): what it gives, the plans from `GET /plans`, what
+  stays free. It opens only from a tap on something locked, and closing it returns to the
+  same question.
 - **A wrong answer is shown, then asked again** (practice): where the question has a clip, it
   plays at once in the picture's place (about five seconds, muted). After the last question
   the missed ones come back until each is answered right. That round stays on the device and
