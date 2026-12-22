@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { ArrowRight, BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
+import { BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { useT } from '@/i18n';
@@ -16,11 +16,10 @@ interface AnswerFeedbackProps {
   // question can close it and the keyboard can toggle it.
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // Offered inside the explanation, so the learner never has to close it
-  // first to move on. Omitted where there is no next step (exam review end).
-  onNext?: () => void;
-  // When the next step is not simply the next question.
-  nextLabel?: string;
+  // On the last question only: what ends the test, offered inside the
+  // explanation too. Between questions there is no button, only the swipe.
+  onEnd?: () => void;
+  endLabel?: string;
 }
 
 // What the learner sees once they have answered. The options themselves carry
@@ -37,8 +36,8 @@ export function AnswerFeedback({
   reference,
   open,
   onOpenChange,
-  onNext,
-  nextLabel,
+  onEnd,
+  endLabel,
 }: AnswerFeedbackProps) {
   const { t } = useT();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -119,20 +118,19 @@ export function AnswerFeedback({
         className="md:hidden"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" className={onEnd ? '' : 'flex-1'} onClick={() => onOpenChange(false)}>
               {t('feedback.backToQuestion')}
             </Button>
-            {onNext && (
+            {onEnd && (
               <Button
                 block
                 className="flex-1 min-w-0"
-                trailing={nextLabel ? undefined : <ArrowRight className="w-[18px] h-[18px]" />}
                 onClick={() => {
                   onOpenChange(false);
-                  onNext();
+                  onEnd();
                 }}
               >
-                {nextLabel ?? t('common.next')}
+                {endLabel}
               </Button>
             )}
           </div>

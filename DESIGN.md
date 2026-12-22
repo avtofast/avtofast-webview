@@ -126,8 +126,8 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   explanation are inline.
 - **Questions turn sideways** (`QuestionPager`): a swipe goes to the neighbour, and there is
   no "skip" button. The numbers in the header (and the arrows from `md`) do the same with a
-  tap. A right answer moves on by itself; only a wrong one brings a "Next" button, because
-  it is meant to be read first.
+  tap. There is no "Next" button either: a right answer moves on by itself, a wrong one
+  stays to be read until the learner swipes. A button appears only where the test ends.
 - **A wrong answer is shown, then asked again** (practice): where the question has a clip, it
   plays at once in the picture's place (about five seconds, muted). After the last question
   the missed ones come back until each is answered right. That round stays on the device and

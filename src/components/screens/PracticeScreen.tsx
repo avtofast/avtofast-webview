@@ -507,8 +507,8 @@ export function PracticeScreen() {
                     reference={answer.reference}
                     open={explainOpen}
                     onOpenChange={setExplainOpen}
-                    onNext={goNext}
-                    nextLabel={lastStep ? finishLabel : reviewing && current === total - 1 ? t('practice.backToResults') : undefined}
+                    onEnd={lastStep || (reviewing && current === total - 1) ? goNext : undefined}
+                    endLabel={lastStep ? finishLabel : t('practice.backToResults')}
                   />
                 )}
               </QuestionLayout>
@@ -528,8 +528,8 @@ export function PracticeScreen() {
             </span>
             <KeyHints />
             {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
-            {/* Nothing to press before an answer: a swipe moves on. A right
-                answer moves on by itself; a wrong one waits to be read. */}
+            {/* No "next" button: a swipe moves on. A right answer moves on by
+                itself; a wrong one waits to be read. */}
             {lastStep && (answeredCount === total || !repeat) ? (
               <Button
                 className="flex-1 min-w-0 md:flex-none md:w-80"
@@ -543,11 +543,6 @@ export function PracticeScreen() {
             ) : reviewing && current === total - 1 ? (
               <Button className="flex-1 min-w-0 md:flex-none md:w-80" onClick={goNext}>
                 {t('practice.backToResults')}
-              </Button>
-            ) : reviewing || (answer && !answer.isCorrect) ? (
-              <Button className="flex-1 min-w-0 md:flex-none md:w-80" trailing={<ArrowRight className="w-5 h-5" />} onClick={goNext}>
-                <span className="md:hidden">{t('common.next')}</span>
-                <span className="hidden md:inline">{t('common.nextQuestion')}</span>
               </Button>
             ) : (
               <>

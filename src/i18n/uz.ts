@@ -16,7 +16,6 @@ export const uz = {
   'common.toHome': 'Bosh sahifaga',
   'common.prevQuestion': 'Oldingi savol',
   'common.nextQuestion': 'Keyingi savol',
-  'common.next': 'Keyingi',
   'common.exit': 'Chiqish',
   'common.questionN': 'Savol {n}',
   'common.soon': 'Tez kunda',

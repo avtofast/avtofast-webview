@@ -165,14 +165,12 @@ export function MockExamScreen() {
     [total, haptic],
   );
 
-  // The next question without an answer, going round; -1 when there is none.
-  const nextOpen = (from: number) => {
-    for (let step = 1; step < total; step++) {
-      const i = (from + step) % total;
-      if (!answers[questions[i].id]) return i;
-    }
-    return -1;
-  };
+  // Where a swipe leads: the next question, or from the last one back to the
+  // first still open, so none is forgotten.
+  const firstOpen = phase === 'running' && question && answers[question.id] ? questions.findIndex((q) => !answers[q.id]) : -1;
+  const ahead = current < total - 1 ? current + 1 : firstOpen;
+  const stoppedHere = failed && phase !== 'result';
+  const canGoOn = !stoppedHere && ahead >= 0;
 
   const choose = useCallback(
     async (choiceId: string) => {
@@ -234,12 +232,14 @@ export function MockExamScreen() {
       const key = e.key.toLowerCase();
       const idx = /^[1-9]$/.test(key) ? Number(key) - 1 : /^[a-h]$/.test(key) ? key.charCodeAt(0) - 97 : -1;
       if (idx >= 0 && question && idx < question.options.length) choose(question.options[idx].id);
-      else if (e.key === 'ArrowRight') goTo(current + 1);
+      else if (e.key === 'ArrowRight') {
+        if (canGoOn) goTo(ahead);
+      }
       else if (e.key === 'ArrowLeft') goTo(current - 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, confirm, practiceRequest, question, choose, goTo, current]);
+  }, [phase, confirm, practiceRequest, question, choose, goTo, ahead, canGoOn, current]);
 
   if (phase === 'intro' || phase === 'loading') {
     const mocks = dashboard?.completedMockExams ?? 0;
@@ -384,8 +384,8 @@ export function MockExamScreen() {
 
                 <QuestionPager
                   index={current}
-                  onPrev={current > 0 && !failed ? () => goTo(current - 1) : undefined}
-                  onNext={current < total - 1 && !failed ? () => goTo(current + 1) : undefined}
+                  onPrev={current > 0 && !stoppedHere ? () => goTo(current - 1) : undefined}
+                  onNext={canGoOn ? () => goTo(ahead) : undefined}
                 >
                   <QuestionLayout
                     key={question.id}
@@ -423,7 +423,6 @@ export function MockExamScreen() {
                         reference={review.reference}
                         open={explainOpen}
                         onOpenChange={setExplainOpen}
-                        onNext={current < total - 1 ? () => goTo(current + 1) : undefined}
                       />
                     )}
 
@@ -477,24 +476,15 @@ export function MockExamScreen() {
                   <Button className="flex-1 min-w-0 md:flex-none md:w-80" icon={<RotateCcw className="w-4 h-4" />} onClick={submit}>
                     {t('common.retry')}
                   </Button>
-                ) : isResult ? (
-                  <Button
-                    className="flex-1 min-w-0 md:flex-none md:w-80"
-                    variant={current === 0 && wrong.length > 0 ? 'secondary' : 'primary'}
-                    trailing={<ArrowRight className="w-5 h-5" />}
-                    onClick={() => (current < total - 1 ? goTo(current + 1) : setActiveTab('home'))}
-                  >
-                    {current < total - 1 ? t('common.next') : t('common.toHome')}
-                  </Button>
-                ) : verdict && !verdict.isCorrect && answeredCount < total ? (
-                  <Button className="flex-1 min-w-0 md:flex-none md:w-80" trailing={<ArrowRight className="w-5 h-5" />} onClick={() => goTo(nextOpen(current))}>
-                    {t('common.next')}
+                ) : isResult && current === total - 1 ? (
+                  <Button className="flex-1 min-w-0 md:flex-none md:w-80" onClick={() => setActiveTab('home')}>
+                    {t('common.toHome')}
                   </Button>
                 ) : (
                   <>
                     {error !== 'answer' && <SwipeHint />}
                     <span className="hidden md:contents">
-                      <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" className="ml-auto" onClick={() => goTo(current + 1)} disabled={current === total - 1}>
+                      <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" className="ml-auto" onClick={() => goTo(ahead)} disabled={!canGoOn}>
                         <ArrowRight className="w-5 h-5" />
                       </IconButton>
                     </span>
