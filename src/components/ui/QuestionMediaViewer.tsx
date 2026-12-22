@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Film, Image as ImageIcon, X, ZoomIn } from 'lucide-react';
+import { Film, Image as ImageIcon, Play, X, ZoomIn } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { resolveMediaUrl } from '@/services/api';
 import { useT } from '@/i18n';
@@ -17,9 +17,25 @@ interface QuestionMediaViewerProps {
   // situation play out for a few seconds explains more than the text does.
   playVideo?: boolean;
   onVideoEnded?: () => void;
+  // The spoken explanation of this question, once it is answered. It plays
+  // with sound, in the picture's own place, and only when asked to.
+  explainerUrl?: string;
+  explainerOpen?: boolean;
+  onExplainerOpenChange?: (open: boolean) => void;
 }
 
-export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, playVideo = false, onVideoEnded }: QuestionMediaViewerProps) {
+export function QuestionMediaViewer({
+  imageUrl,
+  videoUrl: clipUrl,
+  revealVideo = false,
+  playVideo = false,
+  onVideoEnded,
+  explainerUrl,
+  explainerOpen = false,
+  onExplainerOpenChange,
+}: QuestionMediaViewerProps) {
+  // The explainer says everything the short clip shows, so it stands alone.
+  const videoUrl = explainerUrl ? undefined : clipUrl;
   const image = resolveMediaUrl(imageUrl);
   const video = resolveMediaUrl(videoUrl);
   const videoAvailable = Boolean(video) && (revealVideo || !image);
@@ -38,13 +54,24 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, p
     setImageFailed(false);
   }, [image, video, playVideo]);
 
-  if (!image && !video) return null;
+  if (!image && !video && !explainerUrl) return null;
 
   const showTabs = Boolean(image) && videoAvailable;
 
   return (
     <div className="relative w-full">
-      {tab === 'video' && videoAvailable ? (
+      {explainerUrl && explainerOpen ? (
+        <video
+          key={explainerUrl}
+          src={explainerUrl}
+          controls
+          playsInline
+          autoPlay
+          poster={image}
+          preload="auto"
+          className="w-full h-[var(--media-h,auto)] md:h-auto md:aspect-video rounded-card bg-black object-contain"
+        />
+      ) : tab === 'video' && videoAvailable ? (
         <video
           ref={videoRef}
           key={video}
@@ -83,6 +110,29 @@ export function QuestionMediaViewer({ imageUrl, videoUrl, revealVideo = false, p
       ) : image ? (
         <div className="w-full py-8 rounded-card bg-surface-2 text-center type-caption text-muted">{t('media.failed')}</div>
       ) : null}
+
+      {explainerUrl && !explainerOpen && (
+        <button
+          type="button"
+          onClick={() => onExplainerOpenChange?.(true)}
+          aria-label={t('explainer.watch')}
+          className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-black/60 text-white flex items-center justify-center backdrop-blur cursor-pointer focus-ring animate-fade-in"
+        >
+          <Play className="w-7 h-7 ml-1 fill-current" />
+        </button>
+      )}
+      {explainerUrl && explainerOpen && image && (
+        <button
+          type="button"
+          onClick={() => onExplainerOpenChange?.(false)}
+          className="absolute top-0 left-0 h-11 pl-2 pr-3 flex items-center cursor-pointer focus-ring rounded-card"
+        >
+          <span className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/55 text-white text-[13px] font-semibold backdrop-blur">
+            <ImageIcon className="w-3.5 h-3.5" />
+            {t('media.image')}
+          </span>
+        </button>
+      )}
 
       {/* Over the picture rather than above it, so unlocking the video after
           an answer moves nothing. */}

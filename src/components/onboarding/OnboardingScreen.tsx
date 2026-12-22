@@ -280,7 +280,7 @@ function StepDots({ step, label }: { step: Step; label: string }) {
 function BrandIcon() {
   return (
     <span className="relative w-16 h-16 rounded-[20px] overflow-hidden shadow-float">
-      <Image src="/brand/app-icon.png" alt="Avtofast" fill sizes="64px" className="object-cover" priority />
+      <Image src="/brand/icon.png" alt="Avtofast" fill sizes="64px" className="object-cover" priority />
     </span>
   );
 }

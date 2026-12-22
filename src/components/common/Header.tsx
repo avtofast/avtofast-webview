@@ -24,8 +24,8 @@ export function Header() {
             className="flex items-center gap-2.5 shrink-0 cursor-pointer focus-ring rounded-xl"
             aria-label={t('header.homeAria')}
           >
-            <span className="relative w-8 h-8 rounded-[10px] overflow-hidden">
-              <Image src="/brand/app-icon.png" alt="" fill sizes="32px" className="object-cover" priority />
+            <span className="relative w-8 h-8">
+              <Image src="/brand/icon.png" alt="" fill sizes="32px" className="object-cover" priority />
             </span>
             <span className="text-[19px] font-bold tracking-[-0.6px] text-ink">
               Avto<span className="text-brand-text">fast</span>

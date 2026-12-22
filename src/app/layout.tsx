@@ -17,8 +17,8 @@ export const metadata: Metadata = {
   title: "Avtofast — Aqlli o'rgan. Tez natija.",
   description: "Yodlash emas. Tushunish. O'zbekiston haydovchilik guvohnomasi imtihoniga tayyorlovchi AI platforma.",
   icons: {
-    icon: '/brand/app-icon.png',
-    apple: '/brand/app-icon.png',
+    icon: '/brand/icon.png',
+    apple: '/brand/icon-square.png',
   },
   applicationName: 'Avtofast',
   appleWebApp: {

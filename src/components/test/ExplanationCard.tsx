@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { AudioExplanation } from '@/components/test/AudioExplanation';
 import { useT } from '@/i18n';
 
 interface AnswerFeedbackProps {
@@ -12,6 +13,8 @@ interface AnswerFeedbackProps {
   correctText?: string;
   explanation?: string;
   reference?: string;
+  // The same explanation in plain spoken words, where one is recorded.
+  audioUrl?: string;
   // Whether the official explanation is showing. Owned by the screen so a new
   // question can close it and the keyboard can toggle it.
   open: boolean;
@@ -34,6 +37,7 @@ export function AnswerFeedback({
   correctText,
   explanation,
   reference,
+  audioUrl,
   open,
   onOpenChange,
   onEnd,
@@ -103,7 +107,7 @@ export function AnswerFeedback({
         {/* Wide screens: inline, under the options. */}
         {hasExplanation && open && (
           <div className="animate-rise-in">
-            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} />
+            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audioUrl={audioUrl} />
           </div>
         )}
       </div>
@@ -136,7 +140,7 @@ export function AnswerFeedback({
           </div>
         }
       >
-        <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} />
+        <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audioUrl={audioUrl} />
       </BottomSheet>
     </>
   );
@@ -158,11 +162,13 @@ export function ExplanationBody({
   correctText,
   explanation,
   reference,
+  audioUrl,
 }: {
   correctLetter?: string;
   correctText?: string;
   explanation: string;
   reference?: string;
+  audioUrl?: string;
 }) {
   const { t } = useT();
   return (
@@ -173,6 +179,7 @@ export function ExplanationBody({
           <span className="text-[15px] font-medium text-ink leading-snug pt-0.5">{correctText}</span>
         </div>
       )}
+      {audioUrl && <AudioExplanation src={audioUrl} />}
       <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">
         <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
           <BookOpenText className="w-3.5 h-3.5" />

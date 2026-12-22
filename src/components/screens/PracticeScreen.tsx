@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Flame, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Flame, Play, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { api } from '@/services/api';
 import { categoryMeta } from '@/data/categories';
+import { explainerFor } from '@/lib/explainers';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -84,6 +85,7 @@ export function PracticeScreen() {
   const [reviewing, setReviewing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
+  const [explainerOpen, setExplainerOpen] = useState(false);
 
   const shownAt = useRef(0);
   const completed = useRef(false);
@@ -151,13 +153,26 @@ export function PracticeScreen() {
     scrollRef.current?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExplainOpen(false);
+    setExplainerOpen(false);
   }, [questionId, session]);
 
   const answer = question ? answers[question.id] : undefined;
+  const explainer = answer ? explainerFor(question?.id, lang) : undefined;
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = answeredCount - correctCount;
   const streak = useMemo(() => streaks(answers), [answers]);
+
+  // One voice at a time: the sheet has its own audio.
+  const openExplainer = (open: boolean) => {
+    cancelAutoNext();
+    if (open) scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    setExplainerOpen(open);
+  };
+  const openWhy = (open: boolean) => {
+    if (open) setExplainerOpen(false);
+    setExplainOpen(open);
+  };
 
   const markCompleted = useCallback(() => {
     if (!session?.id || repeat || completed.current || answeredCount === 0) return;
@@ -475,7 +490,15 @@ export function PracticeScreen() {
                 key={question.id}
                 media={
                   question.imageUrl || question.videoUrl ? (
-                    <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(answer)} playVideo={Boolean(answer && !answer.isCorrect && !reviewing)} />
+                    <QuestionMediaViewer
+                      imageUrl={question.imageUrl}
+                      videoUrl={question.videoUrl}
+                      revealVideo={Boolean(answer)}
+                      playVideo={Boolean(answer && !answer.isCorrect && !reviewing)}
+                      explainerUrl={explainer?.videoUrl}
+                      explainerOpen={explainerOpen}
+                      onExplainerOpenChange={openExplainer}
+                    />
                   ) : null
                 }
               >
@@ -508,8 +531,9 @@ export function PracticeScreen() {
                     correctText={question.options.find((o) => o.id === answer.correctChoiceId)?.text}
                     explanation={answer.explanation}
                     reference={answer.reference}
+                    audioUrl={explainer?.audioUrl}
                     open={explainOpen}
-                    onOpenChange={setExplainOpen}
+                    onOpenChange={openWhy}
                     onEnd={lastStep || (reviewing && current === total - 1) ? goNext : undefined}
                     endLabel={lastStep ? finishLabel : t('practice.backToResults')}
                   />
@@ -530,7 +554,7 @@ export function PracticeScreen() {
               </IconButton>
             </span>
             <KeyHints />
-            {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
+            {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => openWhy(true)} />}
             {/* No "next" button: a swipe moves on. A right answer moves on by
                 itself; a wrong one waits to be read. */}
             {lastStep && (answeredCount === total || !repeat) ? (
@@ -546,6 +570,10 @@ export function PracticeScreen() {
             ) : reviewing && current === total - 1 ? (
               <Button className="flex-1 min-w-0 md:flex-none md:w-80" onClick={goNext}>
                 {t('practice.backToResults')}
+              </Button>
+            ) : explainer && answer && !answer.isCorrect && !explainerOpen ? (
+              <Button className="flex-1 min-w-0 md:flex-none md:w-80 animate-rise-in" icon={<Play className="w-5 h-5" />} onClick={() => openExplainer(true)}>
+                {t('explainer.watch')}
               </Button>
             ) : (
               <>

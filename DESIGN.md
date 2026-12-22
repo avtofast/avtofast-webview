@@ -128,6 +128,10 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   no "skip" button. The numbers in the header (and the arrows from `md`) do the same with a
   tap. There is no "Next" button either: a right answer moves on by itself, a wrong one
   stays to be read until the learner swipes. A button appears only where the test ends.
+- **Explainers speak only when asked.** Where a question has a spoken explanation, a wrong
+  answer offers it as the bar's one blue button; it plays with sound in the picture's own
+  box. The same voice alone sits in the "Nega?" sheet above the official text. That text
+  stays free and is never locked.
 - **A wrong answer is shown, then asked again** (practice): where the question has a clip, it
   plays at once in the picture's place (about five seconds, muted). After the last question
   the missed ones come back until each is answered right. That round stays on the device and
