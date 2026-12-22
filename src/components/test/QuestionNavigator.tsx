@@ -30,7 +30,7 @@ export function QuestionNavigator({ states, current, onJump }: QuestionNavigator
   }, [current]);
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1" role="navigation" aria-label={t('nav.questionsAria')}>
+    <div className="flex items-center overflow-x-auto no-scrollbar -mx-[3px] md:py-0.5" role="navigation" aria-label={t('nav.questionsAria')}>
       {states.map((state, idx) => (
         <button
           key={idx}
@@ -41,11 +41,15 @@ export function QuestionNavigator({ states, current, onJump }: QuestionNavigator
           onClick={() => onJump(idx)}
           aria-label={t('common.questionN', { n: idx + 1 })}
           aria-current={idx === current ? 'step' : undefined}
-          className={`w-9 h-9 rounded-[10px] text-[13px] font-semibold tnum shrink-0 flex items-center justify-center cursor-pointer select-none transition-all focus-ring ${cellStyles[state]} ${
-            idx === current ? 'shadow-[inset_0_0_0_2px_#2563EB]' : ''
-          }`}
+          className="h-10 px-[3px] shrink-0 flex items-center cursor-pointer select-none rounded-[10px] focus-ring"
         >
-          {idx + 1}
+          <span
+            className={`w-9 h-8 rounded-[10px] text-[13px] font-semibold tnum flex items-center justify-center transition-all ${cellStyles[state]} ${
+              idx === current ? 'shadow-[inset_0_0_0_2px_#2563EB]' : ''
+            }`}
+          >
+            {idx + 1}
+          </span>
         </button>
       ))}
     </div>

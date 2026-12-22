@@ -6,7 +6,8 @@ import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useRoadSigns } from '@/hooks/useRoadSigns';
 import { resolveMediaUrl } from '@/services/api';
-import { OptionButton, OptionState } from '@/components/test/OptionButton';
+import { OptionButton, OptionList, OptionState } from '@/components/test/OptionButton';
+import { QuestionLayout, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW } from '@/components/test/QuestionLayout';
 import { QuestionSkeleton, KeyHints } from '@/components/screens/PracticeScreen';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, ListGroup, Notice, ProgressBar, Row, SectionHeader, StatStrip } from '@/components/ui/Surface';
@@ -155,15 +156,15 @@ export function SignDrillScreen() {
     <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className="w-full max-w-2xl mx-auto px-4 pb-3">
-          <div className="flex items-center gap-2 h-14">
+          <div className={QUESTION_HEADER_ROW}>
             <IconButton label={t('common.exit')} onClick={closeSignDrill} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
               <div className="type-title text-ink truncate">{t('signs.drill')}</div>
               <div className="type-caption text-muted truncate tnum">
+                {steps.length > 0 && !done ? `${Math.min(index + 1, steps.length)} / ${steps.length} · ` : ''}
                 {groupTitle ?? t('drill.allSigns')}
-                {steps.length > 0 && !done ? ` · ${Math.min(index + 1, steps.length)} / ${steps.length}` : ''}
               </div>
             </div>
             {run >= 3 && !done && (
@@ -178,8 +179,8 @@ export function SignDrillScreen() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="w-full max-w-2xl mx-auto px-4 py-5 flex flex-col gap-4">
+      <div data-question-scroll className="flex-1 overflow-y-auto overscroll-contain">
+        <div className={`w-full max-w-2xl mx-auto ${QUESTION_BODY_PAD} flex flex-col gap-4`}>
           {error ? (
             <Notice action={t('common.retry')} onAction={retryLoad}>
               {t('signs.loadError')}
@@ -198,22 +199,26 @@ export function SignDrillScreen() {
             />
           ) : (
             <div key={`${step.card.key}-${index}`} className="flex flex-col gap-4 animate-rise-in">
-              <Card className="flex flex-col items-center gap-3 !py-6">
-                <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-2xl bg-white flex items-center justify-center p-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={resolveMediaUrl(step.card.imageUrl)} alt={t('common.signAlt')} className="max-w-full max-h-full object-contain" />
-                </div>
+              <QuestionLayout
+                stacked
+                media={
+                  // White in both themes: the signs are drawn for a white sheet.
+                  <div className="h-[var(--media-h,12rem)] md:h-56 rounded-card shadow-card bg-white flex items-center justify-center p-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={resolveMediaUrl(step.card.imageUrl)} alt={t('common.signAlt')} className="max-w-full max-h-full object-contain" />
+                  </div>
+                }
+              >
                 <div className="flex items-center gap-2">
                   {step.retry && <Badge tone="warning">{t('drill.again')}</Badge>}
-                  <span className="type-title text-ink">{t('drill.which')}</span>
+                  <h2 className="type-title text-ink">{t('drill.which')}</h2>
                 </div>
-              </Card>
-
-              <div className="flex flex-col gap-2.5">
-                {step.options.map((title, i) => (
-                  <OptionButton key={title} index={i} text={title} state={optionState(title)} disabled={Boolean(picked)} onClick={() => choose(title)} />
-                ))}
-              </div>
+                <OptionList>
+                  {step.options.map((title, i) => (
+                    <OptionButton key={title} index={i} text={title} state={optionState(title)} disabled={Boolean(picked)} onClick={() => choose(title)} />
+                  ))}
+                </OptionList>
+              </QuestionLayout>
 
               {picked && (
                 <div ref={revealRef} className="scroll-mb-4">
@@ -249,7 +254,7 @@ export function SignDrillScreen() {
 
       {!done && step && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
-          <div className="w-full max-w-2xl mx-auto px-4 pt-3 flex items-center gap-3">
+          <div className={`w-full max-w-2xl mx-auto ${QUESTION_FOOTER}`}>
             <KeyHints />
             <Button
               block

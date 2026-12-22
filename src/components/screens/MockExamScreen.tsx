@@ -9,10 +9,10 @@ import { api } from '@/services/api';
 import { categoryMeta } from '@/data/categories';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { OptionButton, OptionState, optionLetter } from '@/components/test/OptionButton';
+import { OptionButton, OptionList, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
-import { AnswerFeedback } from '@/components/test/ExplanationCard';
-import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
+import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
+import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, BigStat, Card, IconTile, ListGroup, Notice, PageHeader, ProgressBar, Row, SectionHeader } from '@/components/ui/Surface';
@@ -222,8 +222,8 @@ export function MockExamScreen() {
   return (
     <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
       <header className="shrink-0 frost border-b border-line safe-top">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
-          <div className="flex items-center gap-2 h-14">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4`}>
+          <div className={QUESTION_HEADER_ROW}>
             <IconButton label={t('common.exit')} onClick={() => (isResult ? setPhase('intro') : setConfirm('exit'))} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
@@ -251,13 +251,13 @@ export function MockExamScreen() {
               </span>
             )}
           </div>
-          {phase === 'running' && <ProgressBar value={total ? (answeredCount / total) * 100 : 0} size="sm" />}
+          {phase === 'running' && <ProgressBar value={total ? (answeredCount / total) * 100 : 0} size="sm" className="hidden md:block" />}
           <QuestionNavigator states={navStates} current={current} onJump={goTo} />
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-5 flex flex-col gap-4`}>
+      <div data-question-scroll className="flex-1 overflow-y-auto overscroll-contain">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_BODY_PAD} flex flex-col gap-4`}>
           {phase === 'submitting' ? (
             <div className="mt-20 flex flex-col items-center gap-3 text-muted">
               <LoaderCircle className="w-8 h-8 animate-spin text-brand" />
@@ -276,13 +276,10 @@ export function MockExamScreen() {
                       ) : null
                     }
                   >
-                    <div>
-                      <div className="type-label text-muted mb-2 tnum">
-                        {t('common.questionN', { n: current + 1 })} · {categoryMeta(question.category, lang).title}
-                      </div>
-                      <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
-                    </div>
-                    <div className="flex flex-col gap-2.5">
+                    <QuestionText eyebrow={`${t('common.questionN', { n: current + 1 })} · ${categoryMeta(question.category, lang).title}`}>
+                      {question.text}
+                    </QuestionText>
+                    <OptionList>
                       {question.options.map((opt, idx) => (
                         <OptionButton
                           key={opt.id}
@@ -293,7 +290,7 @@ export function MockExamScreen() {
                           onClick={() => choose(opt.id)}
                         />
                       ))}
-                    </div>
+                    </OptionList>
 
                     {isResult && review && (
                       <AnswerFeedback
@@ -322,11 +319,12 @@ export function MockExamScreen() {
 
       {phase !== 'submitting' && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
-          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
+          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_FOOTER}`}>
             <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
             </IconButton>
             <div className="hidden lg:block flex-1" />
+            {isResult && review && !review.isCorrect && review.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
             {!isResult && current < total - 1 && (
               <Button variant="secondary" onClick={() => setConfirm('submit')}>
                 {t('exam.submit')}
@@ -335,7 +333,7 @@ export function MockExamScreen() {
             {!isResult && current === total - 1 ? (
               <Button
                 variant="success"
-                className="flex-1 md:flex-none md:w-80"
+                className="flex-1 min-w-0 md:flex-none md:w-80"
                 icon={<FileCheck className="w-5 h-5" />}
                 onClick={() => (answeredCount < total ? setConfirm('submit') : submit())}
               >
@@ -343,12 +341,19 @@ export function MockExamScreen() {
               </Button>
             ) : (
               <Button
-                className="flex-1 md:flex-none md:w-80"
+                className="flex-1 min-w-0 md:flex-none md:w-80"
                 variant={isResult || answers[question?.id ?? ''] ? 'primary' : 'secondary'}
                 trailing={<ArrowRight className="w-5 h-5" />}
                 onClick={() => (current < total - 1 ? goTo(current + 1) : setActiveTab('home'))}
               >
-                {current < total - 1 ? t('common.nextQuestion') : t('common.toHome')}
+                {current < total - 1 ? (
+                  <>
+                    <span className="md:hidden">{t('common.next')}</span>
+                    <span className="hidden md:inline">{t('common.nextQuestion')}</span>
+                  </>
+                ) : (
+                  t('common.toHome')
+                )}
               </Button>
             )}
           </div>

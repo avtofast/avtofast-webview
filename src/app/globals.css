@@ -192,6 +192,52 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* Question density. A question screen starts at the roomy defaults and steps
+   down only as far as it must for every option to be on screen at once (see
+   test/QuestionLayout.tsx). Rows never go under the 44px touch target. */
+.question-stage {
+  --q-size: 18px;
+  --q-line: 1.45;
+  --q-gap: 16px;
+  --opt-size: 15px;
+  --opt-line: 1.45;
+  --opt-min: 56px;
+  --opt-pad: 12px;
+  --opt-gap: 10px;
+  --opt-badge: 32px;
+}
+.question-stage[data-density='1'] {
+  --q-size: 17px;
+  --q-line: 1.38;
+  --q-gap: 12px;
+  --opt-line: 1.36;
+  --opt-min: 48px;
+  --opt-pad: 8px;
+  --opt-gap: 8px;
+  --opt-badge: 28px;
+}
+.question-stage[data-density='2'] {
+  --q-size: 16px;
+  --q-line: 1.34;
+  --q-gap: 10px;
+  --opt-size: 14px;
+  --opt-line: 1.34;
+  --opt-min: 44px;
+  --opt-pad: 6px;
+  --opt-gap: 6px;
+  --opt-badge: 26px;
+}
+.question-stage[data-density='3'] {
+  --q-size: 15px;
+  --q-line: 1.3;
+  --q-gap: 8px;
+  --opt-size: 14px;
+  --opt-line: 1.26;
+  --opt-min: 44px;
+  --opt-pad: 4px;
+  --opt-gap: 5px;
+  --opt-badge: 24px;
+}
 @utility tnum {
   font-variant-numeric: tabular-nums;
 }

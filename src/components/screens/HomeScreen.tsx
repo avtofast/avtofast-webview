@@ -6,13 +6,13 @@ import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { categoryMeta, topicTitle } from '@/data/categories';
 import { useT, type Lang, type TFunction } from '@/i18n';
-import { ReadinessPlan } from '@/components/home/ReadinessPlan';
+import { ReadinessCard } from '@/components/home/ReadinessCard';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Button } from '@/components/ui/Button';
-import { Badge, BigStat, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, StatStrip, type Tone } from '@/components/ui/Surface';
+import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, type Tone } from '@/components/ui/Surface';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
-import { MasteryMap, passVerdict } from '@/components/learning/MasteryMap';
+import { MasteryMap } from '@/components/learning/MasteryMap';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
 
 interface NextStep {
@@ -118,13 +118,6 @@ function learningStep(learning: LearningProfile | null, dashboard: Dashboard | n
   };
 }
 
-function readinessBadge(score: number, t: TFunction): { tone: Tone; label: string } {
-  if (score >= 90) return { tone: 'success', label: t('level.ready') };
-  if (score >= 70) return { tone: 'brand', label: t('level.good') };
-  if (score >= 40) return { tone: 'warning', label: t('level.fair') };
-  return { tone: 'neutral', label: t('level.beginner') };
-}
-
 function greeting(t: TFunction): string {
   const h = new Date().getHours();
   if (h < 5) return t('home.greet.night');
@@ -139,8 +132,6 @@ export function HomeScreen() {
   const { t, lang } = useT();
   const signStats = useSignDrillStats();
   const next = learningStep(learning, dashboard, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
-  const pass = learning?.passProbability ?? null;
-  const verdict = pass !== null ? passVerdict(pass, t) : null;
   const mapped = learning && learning.groups.some((g) => g.answered > 0);
 
   const studied = (topics ?? []).filter((t) => t.questionCount > 0);
@@ -149,11 +140,10 @@ export function HomeScreen() {
   const homeTopics = [...studied].sort((a, b) => Number(b.completedTests > 0) - Number(a.completedTests > 0)).slice(0, 5);
   const totalTests = studied.reduce((s, t) => s + t.testCount, 0);
   const doneTests = studied.reduce((s, t) => s + t.completedTests, 0);
-  const coverage = totalTests > 0 ? Math.round((doneTests / totalTests) * 100) : 0;
 
   const goal = dashboard?.dailyGoal;
   const goalPct = goal && goal.target > 0 ? Math.min(100, (goal.completed / goal.target) * 100) : 0;
-  const badge = dashboard ? readinessBadge(dashboard.readinessScore, t) : null;
+  const reviewMistakes = () => (dashboard?.dueMistakeCount ? startPractice({ kind: 'mistakes' }) : showToast(t('home.qa.noMistakesToast')));
 
   return (
     <Page>
@@ -223,47 +213,16 @@ export function HomeScreen() {
           )}
         </Card>
 
-        {/* The one number: the chance of passing today, once it is known */}
-        <Card className="lg:col-span-2 flex flex-col gap-5">
-          {pass !== null && verdict ? (
-            <BigStat
-              label={t('learn.passChance')}
-              value={
-                <>
-                  {Math.round(pass * 100)}
-                  <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
-                </>
-              }
-              badge={<Badge tone={verdict.tone}>{verdict.label}</Badge>}
-            />
-          ) : (
-            <BigStat
-              label={t('learn.readiness')}
-              value={
-                dashboard ? (
-                  <>
-                    {dashboard.readinessScore}
-                    <span className="text-[32px] text-muted tracking-[-0.02em]">%</span>
-                  </>
-                ) : (
-                  '—'
-                )
-              }
-              badge={badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
-            />
-          )}
-          <ProgressBar
-            value={pass !== null ? pass * 100 : (dashboard?.readinessScore ?? 0)}
-            tone={verdict?.tone === 'success' || badge?.tone === 'success' ? 'success' : 'brand'}
-          />
-          <StatStrip
-            items={[
-              { label: t('stat.accuracy'), value: dashboard ? `${dashboard.accuracyPercent}%` : '—' },
-              { label: t('stat.coverage'), value: topics ? `${coverage}%` : '—' },
-              { label: t('stat.exams'), value: dashboard ? dashboard.completedMockExams : '—' },
-            ]}
-          />
-        </Card>
+        {/* The one number, what moves it, and when it is there */}
+        <ReadinessCard
+          className="lg:col-span-2"
+          dashboard={dashboard}
+          topics={topics}
+          learning={learning}
+          onTopics={() => openStudy('topics')}
+          onMistakes={reviewMistakes}
+          onExam={() => setActiveTab('exam')}
+        />
       </div>
 
       {/* Quick actions */}
@@ -292,11 +251,7 @@ export function HomeScreen() {
           title={t('home.qa.mistakes')}
           hint={dashboard ? (dashboard.dueMistakeCount > 0 ? t('unit.reviews', { n: dashboard.dueMistakeCount }) : t('home.qa.none')) : ' '}
           badge={dashboard?.dueMistakeCount || undefined}
-          onClick={() =>
-            dashboard?.dueMistakeCount
-              ? startPractice({ kind: 'mistakes' })
-              : showToast(t('home.qa.noMistakesToast'))
-          }
+          onClick={reviewMistakes}
         />
         <QuickAction icon={Ticket} title={t('study.tickets')} hint={tickets ? t('unit.tickets', { n: tickets.length }) : ' '} onClick={() => openStudy('tickets')} />
       </div>
@@ -315,8 +270,6 @@ export function HomeScreen() {
           />
         </section>
       )}
-
-      <ReadinessPlan dashboard={dashboard} topics={topics} />
 
       {/* Topic coverage */}
       {homeTopics.length > 0 && (

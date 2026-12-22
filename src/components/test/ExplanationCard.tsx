@@ -19,15 +19,16 @@ interface AnswerFeedbackProps {
   // Offered inside the explanation, so the learner never has to close it
   // first to move on. Omitted where there is no next step (exam review end).
   onNext?: () => void;
+  // When the next step is not simply the next question.
   nextLabel?: string;
 }
 
-// What the learner sees once they have answered. A right answer gets a short
-// confirmation and nothing to read — the screen moves on by itself. A wrong
-// one shows the right answer at once, and the official explanation one tap
-// away: on a phone (and in Telegram) as a sheet from the bottom, so it is
-// readable without losing the question; on a wide screen inline, under the
-// options, where there is room for it.
+// What the learner sees once they have answered. The options themselves carry
+// the verdict: green for the right one, red for a wrong pick. On a phone (and
+// in Telegram) nothing is added below them — it would push the question off
+// the screen — and the official explanation opens as a sheet from the
+// WhyButton in the bottom bar. A wide screen has room for the verdict and the
+// explanation inline, under the options.
 export function AnswerFeedback({
   isCorrect,
   correctLetter,
@@ -49,53 +50,64 @@ export function AnswerFeedback({
 
   if (isCorrect) {
     return (
-      <div className="flex items-center gap-2.5 px-4 h-12 rounded-btn bg-success-tint text-success-text animate-rise-in" role="status">
-        <CircleCheck className="w-5 h-5 shrink-0" />
-        <span className="text-[15px] font-semibold">{t('feedback.correct')}</span>
-      </div>
+      <>
+        <span className="sr-only md:hidden" role="status">
+          {t('feedback.correct')}
+        </span>
+        <div className="hidden md:flex items-center gap-2.5 px-4 h-12 rounded-btn bg-success-tint text-success-text animate-rise-in" role="status">
+          <CircleCheck className="w-5 h-5 shrink-0" />
+          <span className="text-[15px] font-semibold">{t('feedback.correct')}</span>
+        </div>
+      </>
     );
   }
 
   const hasExplanation = Boolean(explanation);
 
   return (
-    <div ref={ref} className="flex flex-col gap-3 scroll-mb-4 animate-rise-in">
-      <div className="rounded-card bg-surface shadow-card overflow-hidden" role="status">
-        <div className="flex items-start gap-3 p-4">
-          <span className="w-8 h-8 rounded-full bg-danger-tint text-danger-text flex items-center justify-center shrink-0">
-            <CircleX className="w-[18px] h-[18px]" />
-          </span>
-          <div className="min-w-0">
-            <div className="type-title text-danger-text">{t('feedback.wrong')}</div>
-            {correctLetter && (
-              <div className="type-caption text-body mt-0.5">
-                {t('feedback.correctIs')} <span className="font-semibold text-success-text">{correctLetter}</span>
-                {correctText ? <span> — {correctText}</span> : null}
-              </div>
-            )}
+    <>
+      <span className="sr-only md:hidden" role="status">
+        {t('feedback.wrong')}
+        {correctLetter ? `. ${t('feedback.correctIs')} ${correctLetter}` : ''}
+      </span>
+      <div ref={ref} className="hidden md:flex flex-col gap-3 scroll-mb-4 animate-rise-in">
+        <div className="rounded-card bg-surface shadow-card overflow-hidden" role="status">
+          <div className="flex items-start gap-3 p-4">
+            <span className="w-8 h-8 rounded-full bg-danger-tint text-danger-text flex items-center justify-center shrink-0">
+              <CircleX className="w-[18px] h-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <div className="type-title text-danger-text">{t('feedback.wrong')}</div>
+              {correctLetter && (
+                <div className="type-caption text-body mt-0.5">
+                  {t('feedback.correctIs')} <span className="font-semibold text-success-text">{correctLetter}</span>
+                  {correctText ? <span> — {correctText}</span> : null}
+                </div>
+              )}
+            </div>
           </div>
+          {hasExplanation && (
+            <button
+              type="button"
+              onClick={() => onOpenChange(!open)}
+              aria-expanded={open}
+              aria-keyshortcuts="I"
+              className="w-full flex items-center justify-center gap-2 h-12 border-t border-line text-[15px] font-semibold text-brand-text hover:bg-surface-2/60 cursor-pointer focus-ring"
+            >
+              <BookOpenText className="w-[18px] h-[18px]" />
+              {open ? t('feedback.hide') : t('feedback.why')}
+              <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          )}
         </div>
-        {hasExplanation && (
-          <button
-            type="button"
-            onClick={() => onOpenChange(!open)}
-            aria-expanded={open}
-            aria-keyshortcuts="I"
-            className="w-full flex items-center justify-center gap-2 h-12 border-t border-line text-[15px] font-semibold text-brand-text hover:bg-surface-2/60 cursor-pointer focus-ring"
-          >
-            <BookOpenText className="w-[18px] h-[18px]" />
-            {open ? t('feedback.hide') : t('feedback.why')}
-            <ChevronDown className={`w-4 h-4 hidden md:block transition-transform ${open ? 'rotate-180' : ''}`} />
-          </button>
+
+        {/* Wide screens: inline, under the options. */}
+        {hasExplanation && open && (
+          <div className="animate-rise-in">
+            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} />
+          </div>
         )}
       </div>
-
-      {/* Wide screens: inline, under the options. */}
-      {hasExplanation && open && (
-        <div className="hidden md:block animate-rise-in">
-          <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} />
-        </div>
-      )}
 
       {/* Phones and Telegram: a sheet over the question. */}
       <BottomSheet
@@ -113,14 +125,14 @@ export function AnswerFeedback({
             {onNext && (
               <Button
                 block
-                className="flex-1"
-                trailing={<ArrowRight className="w-[18px] h-[18px]" />}
+                className="flex-1 min-w-0"
+                trailing={nextLabel ? undefined : <ArrowRight className="w-[18px] h-[18px]" />}
                 onClick={() => {
                   onOpenChange(false);
                   onNext();
                 }}
               >
-                {nextLabel ?? t('common.nextQuestion')}
+                {nextLabel ?? t('common.next')}
               </Button>
             )}
           </div>
@@ -128,7 +140,18 @@ export function AnswerFeedback({
       >
         <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} />
       </BottomSheet>
-    </div>
+    </>
+  );
+}
+
+// "Why?" in a phone's bottom bar after a wrong answer: opens the official
+// explanation, beside the button that moves on.
+export function WhyButton({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
+  return (
+    <Button variant="secondary" className="md:hidden !px-4 animate-rise-in" icon={<BookOpenText className="w-[18px] h-[18px]" />} onClick={onClick}>
+      {t('feedback.whyShort')}
+    </Button>
   );
 }
 

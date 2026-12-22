@@ -7,7 +7,9 @@ sources:
   - wise         # oversized numerals, deep + pale status pairs, blue never means "correct"
   - apple        # single accent, frosted bars, press-scale, 44px targets
   - airbnb       # one soft shadow tier, 50% scrim
-  - oura         # warm canvas, white cards, calm spacing
+  - oura         # warm canvas, white cards, calm spacing; one score with its contributors
+  - duolingo     # the bottom bar carries the feedback, the question never moves
+  - runna        # the plan as a finish date at a chosen pace
 colors:
   brand: "#2563EB"
   brand-press: "#1D4ED8"
@@ -105,11 +107,25 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 | `Badge`, `IconTile`, `ProgressBar`, `Segmented`, `BigStat`, `StatStrip`, `SearchField`, `Notice`, `Skeleton`, `PageHeader`, `SectionHeader` | `ui/Surface.tsx` | |
 | `BottomSheet` | `ui/BottomSheet.tsx` | portalled to `<body>`; sheet on phones, dialog from `md` |
 | `ProgressRing` | `ui/ProgressRing.tsx` | track from `--ring-track` |
-| `OptionButton` | `test/OptionButton.tsx` | state shown as a 2px inner ring — no layout shift |
+| `OptionButton`, `OptionList` | `test/OptionButton.tsx` | state shown as a 2px inner ring — no layout shift; sizes come from the question density |
+| `QuestionLayout`, `QuestionText` | `test/QuestionLayout.tsx` | fits a question to the screen, see §6 |
+| `ReadinessCard` | `home/ReadinessCard.tsx` | the exam-readiness card on home |
 | `Page` | `common/DeviceWrapper.tsx` | gutters, width, bottom-bar clearance |
 
 ## 6. Learning patterns
 
+- **Every option on screen** (`QuestionLayout`): on phones a question measures the space
+  between header and footer and takes the roomiest of four densities that fits
+  (`.question-stage[data-density]` in `globals.css`), the picture shrinking with it to no
+  less than about half its height. Option text never goes under 14px or a row under 44px.
+  Only a question too long for the tightest density scrolls, with a button over the bottom
+  edge saying so. The scroll container needs `data-question-scroll`.
+- **Nothing moves after an answer** (phones): the options carry the verdict, "Why?" appears
+  in the bottom bar and opens the official explanation as a sheet. From `md` the verdict and
+  explanation are inline.
+- **Exam readiness** (`ReadinessCard`): one number with the goal marked on its bar, the
+  three things that move it as tappable rows, then the finish date at the chosen daily pace.
+  Home shows no second readiness number.
 - **Next step hero** (home): the one recommended action — due mistakes first, then the
   weakest unfinished topic, then a mock exam.
 - **Weak spots** (home): topics under 90% accuracy, one tap to their mistakes or a mixed 20.

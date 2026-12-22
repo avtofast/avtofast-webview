@@ -11,10 +11,10 @@ import { ProgressRing } from '@/components/ui/ProgressRing';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, Skeleton, StatStrip } from '@/components/ui/Surface';
-import { OptionButton, OptionState, optionLetter } from '@/components/test/OptionButton';
+import { OptionButton, OptionList, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
-import { AnswerFeedback } from '@/components/test/ExplanationCard';
-import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
+import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
+import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
 import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
 import { useT, type Lang, type TFunction } from '@/i18n';
@@ -319,16 +319,16 @@ export function PracticeScreen() {
     <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
       {/* Header */}
       <header className="shrink-0 frost border-b border-line safe-top">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-1.5`}>
-          <div className="flex items-center gap-2 h-14">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4`}>
+          <div className={QUESTION_HEADER_ROW}>
             <IconButton label={t('practice.exitAria')} onClick={close} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
             <div className="flex-1 min-w-0">
               <div className="type-title text-ink truncate">{title}</div>
               <div className="type-caption text-muted truncate tnum">
+                {total > 0 && !finished ? `${current + 1} / ${total} · ` : ''}
                 {subtitle}
-                {total > 0 && !finished ? ` · ${current + 1} / ${total}` : ''}
               </div>
             </div>
             {total > 0 && (
@@ -352,7 +352,7 @@ export function PracticeScreen() {
 
           {total > 0 && !finished && (
             <>
-              <ProgressBar value={(answeredCount / total) * 100} size="sm" />
+              <ProgressBar value={(answeredCount / total) * 100} size="sm" className="hidden md:block" />
               <QuestionNavigator states={navStates} current={current} onJump={goTo} />
             </>
           )}
@@ -360,8 +360,8 @@ export function PracticeScreen() {
       </header>
 
       {/* Body */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 py-5 flex flex-col gap-4`}>
+      <div ref={scrollRef} data-question-scroll className="flex-1 overflow-y-auto overscroll-contain">
+        <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_BODY_PAD} flex flex-col gap-4`}>
           {loadError ? (
             <div className="mt-12 flex flex-col items-center text-center gap-4">
               <span className="w-14 h-14 rounded-full bg-warning-tint text-warning-text flex items-center justify-center">
@@ -421,15 +421,13 @@ export function PracticeScreen() {
                   ) : null
                 }
               >
-                <div>
-                  <div className="type-label text-muted mb-2 tnum">
-                    {t('common.questionN', { n: current + 1 })}
-                    {practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category, lang).title}` : ''}
-                  </div>
-                  <h2 className="type-question text-ink whitespace-pre-line selectable">{question.text}</h2>
-                </div>
+                <QuestionText
+                  eyebrow={`${t('common.questionN', { n: current + 1 })}${practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category, lang).title}` : ''}`}
+                >
+                  {question.text}
+                </QuestionText>
 
-                <div className="flex flex-col gap-2.5">
+                <OptionList>
                   {question.options.map((opt, idx) => (
                     <OptionButton
                       key={opt.id}
@@ -440,7 +438,7 @@ export function PracticeScreen() {
                       onClick={() => select(opt.id)}
                     />
                   ))}
-                </div>
+                </OptionList>
 
                 {answer && (
                   <AnswerFeedback
@@ -455,7 +453,7 @@ export function PracticeScreen() {
                     open={explainOpen}
                     onOpenChange={setExplainOpen}
                     onNext={goNext}
-                    nextLabel={current < total - 1 ? t('common.nextQuestion') : reviewing ? t('practice.backToResults') : t('practice.finishTest')}
+                    nextLabel={current < total - 1 ? undefined : reviewing ? t('practice.backToResults') : t('practice.finishTest')}
                   />
                 )}
               </QuestionLayout>
@@ -467,25 +465,33 @@ export function PracticeScreen() {
       {/* Footer */}
       {session && !finished && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
-          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
+          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_FOOTER}`}>
             <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft className="w-5 h-5" />
             </IconButton>
             <KeyHints />
+            {answer && !answer.isCorrect && answer.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
             <Button
-              className="flex-1 md:flex-none md:w-80"
+              className="flex-1 min-w-0 md:flex-none md:w-80"
               variant={current === total - 1 && !reviewing ? 'success' : answer || reviewing ? 'primary' : 'secondary'}
               onClick={goNext}
               icon={current === total - 1 && !reviewing ? <Check className="w-5 h-5" /> : undefined}
               trailing={current < total - 1 ? <ArrowRight className="w-5 h-5" /> : undefined}
             >
-              {current < total - 1
-                ? answer
-                  ? t('common.nextQuestion')
-                  : t('practice.skip')
-                : reviewing
-                  ? t('practice.backToResults')
-                  : t('practice.finishTest')}
+              {current < total - 1 ? (
+                answer ? (
+                  <>
+                    <span className="md:hidden">{t('common.next')}</span>
+                    <span className="hidden md:inline">{t('common.nextQuestion')}</span>
+                  </>
+                ) : (
+                  t('practice.skip')
+                )
+              ) : reviewing ? (
+                t('practice.backToResults')
+              ) : (
+                t('practice.finishTest')
+              )}
             </Button>
           </div>
         </footer>

@@ -10,8 +10,8 @@ import { useT, type Lang, type TFunction, type RichFunction } from '@/i18n';
 import { DEFAULT_DAILY, DEFAULT_WHEN, readGoal, saveGoal, type DailyId, type ExamWhenId } from '@/lib/goal';
 import { GoalPicker } from '@/components/learning/GoalPicker';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
-import { OptionButton } from '@/components/test/OptionButton';
-import { QuestionLayout, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
+import { OptionButton, OptionList } from '@/components/test/OptionButton';
+import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionSkeleton } from '@/components/screens/PracticeScreen';
 import { MasteryMap, passVerdict } from '@/components/learning/MasteryMap';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -138,7 +138,7 @@ export function DiagnosticScreen() {
     <div className="fixed inset-0 z-50 bg-canvas flex flex-col">
       <header className="shrink-0 frost border-b border-line safe-top">
         <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pb-2.5`}>
-          <div className="flex items-center gap-2 h-14">
+          <div className={QUESTION_HEADER_ROW}>
             <IconButton label={t('common.close')} onClick={closeDiagnostic} className="-ml-2">
               <X className="w-[22px] h-[22px]" />
             </IconButton>
@@ -155,8 +155,8 @@ export function DiagnosticScreen() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`w-full ${stage === 'test' ? QUESTION_PAGE_WIDTH : 'max-w-xl'} mx-auto px-4 py-6 flex flex-col gap-6`}>
+      <div data-question-scroll className="flex-1 overflow-y-auto overscroll-contain">
+        <div className={`w-full ${stage === 'test' ? `${QUESTION_PAGE_WIDTH} ${QUESTION_BODY_PAD}` : 'max-w-xl px-4 py-6'} mx-auto flex flex-col gap-6`}>
           {stage === 'intro' && <Intro t={t} skipGoal={Boolean(knownGoal)} onStart={() => (knownGoal ? start() : setStage('goal'))} />}
 
           {stage === 'goal' && (
@@ -195,15 +195,12 @@ export function DiagnosticScreen() {
               <QuestionLayout
                 media={q.imageUrl || q.videoUrl ? <QuestionMediaViewer imageUrl={q.imageUrl} videoUrl={q.videoUrl} revealVideo={false} /> : null}
               >
-                <div>
-                  <div className="type-label text-muted mb-2 tnum">{t('common.questionN', { n: index + 1 })}</div>
-                  <h2 className="type-question text-ink whitespace-pre-line selectable">{q.text}</h2>
-                </div>
-                <div className="flex flex-col gap-2.5">
+                <QuestionText eyebrow={t('common.questionN', { n: index + 1 })}>{q.text}</QuestionText>
+                <OptionList>
                   {q.options.map((o, i) => (
                     <OptionButton key={o.id} index={i} text={o.text} state={picked === o.id ? 'selected' : picked ? 'dimmed' : 'idle'} disabled={Boolean(picked)} onClick={() => answer(o.id)} />
                   ))}
-                </div>
+                </OptionList>
               </QuestionLayout>
             </div>
           )}
@@ -226,7 +223,7 @@ export function DiagnosticScreen() {
 
       {stage === 'test' && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
-          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto px-4 pt-3 flex items-center gap-3`}>
+          <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_FOOTER}`}>
             <p className="hidden md:block flex-1 type-caption text-faint">{t('diag.footerHint')}</p>
             <Button block className="md:w-72 md:flex-none" variant="secondary" icon={<CircleHelp className="w-[18px] h-[18px]" />} onClick={() => answer(null)} disabled={Boolean(picked)}>
               {t('common.dontKnow')}

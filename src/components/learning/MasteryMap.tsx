@@ -40,7 +40,7 @@ export function MasteryMap({
             leading={meta ? <IconTile icon={meta.icon} color={meta.color} size={36} /> : undefined}
             title={<span className="block truncate">{groupTitle(g.key, g.title, lang)}</span>}
             subtitle={
-              <span className="flex items-center gap-3">
+              <span className="flex items-center gap-2.5">
                 <ProgressBar value={g.level === 'unknown' ? 0 : pct} tone={level.bar} size="sm" className="max-w-36" />
                 <span className="shrink-0 tnum">
                   {g.answered > 0 ? `${g.correct}/${g.answered}` : t('mastery.notYet')}
@@ -58,9 +58,12 @@ export function MasteryMap({
   );
 }
 
+// From this chance of passing on, the app calls the learner ready.
+export const READY_AT = 0.8;
+
 // "62%" with a word for it.
 export function passVerdict(p: number, t: TFunction): { tone: Tone; label: string; text: string } {
-  if (p >= 0.8) return { tone: 'success', label: t('level.ready'), text: t('verdict.ready') };
+  if (p >= READY_AT) return { tone: 'success', label: t('level.ready'), text: t('verdict.ready') };
   if (p >= 0.5) return { tone: 'brand', label: t('level.close'), text: t('verdict.close') };
   if (p >= 0.15) return { tone: 'warning', label: t('level.fair'), text: t('verdict.fair') };
   return { tone: 'danger', label: t('level.beginner'), text: t('verdict.beginner') };

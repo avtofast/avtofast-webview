@@ -44,14 +44,19 @@ export function OptionButton({ index, text, state, disabled, onClick }: OptionBu
       disabled={disabled}
       aria-pressed={state === 'selected'}
       aria-keyshortcuts={String(index + 1)}
-      className={`w-full min-h-14 px-3.5 py-3 rounded-btn text-left flex items-center gap-3 select-none focus-ring pressable disabled:cursor-default enabled:cursor-pointer ${containerStyles[state]}`}
+      className={`w-full min-h-[var(--opt-min,56px)] px-3 py-[var(--opt-pad,12px)] rounded-btn text-left flex items-center gap-2.5 select-none focus-ring pressable disabled:cursor-default enabled:cursor-pointer ${containerStyles[state]}`}
     >
-      <span className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 text-[14px] font-semibold tnum transition-colors ${badgeStyles[state]}`}>
+      <span className={`w-[var(--opt-badge,32px)] h-[var(--opt-badge,32px)] rounded-[9px] flex items-center justify-center shrink-0 text-[14px] font-semibold tnum transition-colors ${badgeStyles[state]}`}>
         {state === 'correct' ? <Check className="w-[18px] h-[18px]" strokeWidth={3} /> : state === 'wrong' ? <X className="w-[18px] h-[18px]" strokeWidth={3} /> : letter}
       </span>
-      <span className="flex-1 text-[15px] leading-[1.45] font-medium tracking-[-0.1px]">{text}</span>
+      <span className="flex-1 min-w-0 break-words text-[length:var(--opt-size,15px)] leading-[var(--opt-line,1.45)] font-medium tracking-[-0.1px]">{text}</span>
     </button>
   );
+}
+
+// The options of one question, spaced by the screen's density.
+export function OptionList({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-col gap-[var(--opt-gap,10px)]">{children}</div>;
 }
 
 export function optionLetter(index: number): string {
