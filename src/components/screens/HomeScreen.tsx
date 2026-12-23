@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
@@ -118,19 +118,25 @@ function learningStep(learning: LearningProfile | null, dashboard: Dashboard | n
   };
 }
 
-function greeting(t: TFunction): string {
-  const h = new Date().getHours();
+function greeting(t: TFunction, h: number): string {
   if (h < 5) return t('home.greet.night');
   if (h < 11) return t('home.greet.morning');
   if (h < 18) return t('home.greet.day');
   return t('home.greet.evening');
 }
 
+// The hour on the learner's own clock. The page is rendered ahead of time on a
+// server in another time zone, so there it is unknown; a guess would not match
+// what the browser renders.
+const never = () => () => {};
+const useLocalHour = () => useSyncExternalStore(never, () => new Date().getHours(), () => null);
+
 export function HomeScreen() {
   const { setActiveTab, openStudy, startPractice, startSignDrill, openDiagnostic, learning, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
   const { user } = useTelegram();
   const { t, lang } = useT();
   const signStats = useSignDrillStats();
+  const hour = useLocalHour();
   const next = learningStep(learning, dashboard, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
   const mapped = learning && learning.groups.some((g) => g.answered > 0);
 
@@ -150,7 +156,7 @@ export function HomeScreen() {
       {/* Greeting + today's goal */}
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="type-caption text-muted">{greeting(t)}</p>
+          <p className="type-caption text-muted">{hour === null ? '\u00a0' : greeting(t, hour)}</p>
           <h1 className="type-title sm:type-display text-ink truncate">{user?.first_name ? t('home.hello', { name: user.first_name }) : t('home.helloAnon')}</h1>
         </div>
         <button
