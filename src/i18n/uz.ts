@@ -266,6 +266,17 @@ export const uz = {
   'premium.alwaysFree': "Mavzu testlari, Xatolarim, Sinov imtihon va rasmiy izohlar doim bepul.",
   'premium.paySoon': "To'lov tez orada ochiladi",
   'premium.back': 'Testga qaytish',
+  'premium.leadTrial': "Audio va video izohlar {date} gacha sizga bepul. Premium olsangiz, keyin ham ochiq qoladi.",
+  'premium.leadActive': "Premium {date} gacha ochiq. Yangi xarid shu muddatga qo'shiladi.",
+  'premium.leadForever': 'Premium sizda ochiq.',
+  'premium.choosePlan': 'Muddatni tanlang',
+  'premium.rowActive': '{date} gacha ochiq',
+  'premium.rowForever': 'Ochiq',
+  'premium.rowTrial': 'Audio va video {date} gacha bepul',
+  'premium.rowLocked': 'Savollarga audio va video izohlar',
+  'premium.payBot': "Telegram orqali to'lash",
+  'premium.botHow': "Bot karta raqamini beradi. Pulni o'tkazib, chekni botga yuborasiz, tekshirilgach Premium ochiladi.",
+  'premium.botGuest': "Premium Telegram hisobingizga ochiladi. To'lagach, shu yerda ham Telegram orqali kiring.",
 
   // --- Mock exam ---
   'exam.title': 'Imtihon',

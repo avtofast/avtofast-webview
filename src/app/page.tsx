@@ -14,6 +14,7 @@ import { ProfileScreen } from '@/components/screens/ProfileScreen';
 import { PracticeScreen } from '@/components/screens/PracticeScreen';
 import { SignDrillScreen } from '@/components/screens/SignDrillScreen';
 import { DiagnosticScreen } from '@/components/screens/DiagnosticScreen';
+import { PremiumSheet } from '@/components/premium/PremiumSheet';
 import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
 
 export default function Page() {
@@ -52,6 +53,8 @@ export default function Page() {
       {diagnosticOpen && !practiceRequest && <DiagnosticScreen />}
 
       {!practiceRequest && !signDrill && !diagnosticOpen && <BottomNavigation />}
+
+      <PremiumSheet />
     </DeviceWrapper>
   );
 }

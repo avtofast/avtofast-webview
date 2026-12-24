@@ -288,6 +288,17 @@ export const ru: Record<MessageKey, Entry> = {
   'premium.alwaysFree': 'Тесты по темам, «Мои ошибки», пробный экзамен и официальные пояснения всегда бесплатны.',
   'premium.paySoon': 'Оплата скоро откроется',
   'premium.back': 'Вернуться к тесту',
+  'premium.leadTrial': 'Аудио- и видеообъяснения бесплатны для вас до {date}. С Premium они останутся открытыми и потом.',
+  'premium.leadActive': 'Premium открыт до {date}. Новая покупка продлит этот срок.',
+  'premium.leadForever': 'Premium у вас открыт.',
+  'premium.choosePlan': 'Выберите срок',
+  'premium.rowActive': 'Открыт до {date}',
+  'premium.rowForever': 'Открыт',
+  'premium.rowTrial': 'Аудио и видео бесплатно до {date}',
+  'premium.rowLocked': 'Аудио и видео к вопросам',
+  'premium.payBot': "Оплатить через Telegram",
+  'premium.botHow': "Бот даст номер карты. Переведите деньги и отправьте чек боту: после проверки Premium откроется.",
+  'premium.botGuest': "Premium откроется на вашем Telegram-аккаунте. После оплаты войдите через Telegram и здесь.",
 
   // --- Mock exam ---
   'exam.title': 'Экзамен',

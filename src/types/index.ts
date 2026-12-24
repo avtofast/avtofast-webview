@@ -278,6 +278,15 @@ export interface LearningProfile {
 export interface ExplainerAccess {
   state: 'premium' | 'trial' | 'locked';
   trialEndsAt: string;
+  // When Premium ends; absent without it.
+  premiumUntil?: string;
+}
+
+// What is on sale. Without payUrl nothing is yet; with it, the bot sells the
+// tariff whose code is added: <payUrl>_month.
+export interface PlanOffer {
+  plans: Plan[];
+  payUrl?: string;
 }
 
 export interface Plan {

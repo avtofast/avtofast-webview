@@ -7,7 +7,7 @@ import type {
   MockExamResult,
   MockExamSession,
   MockExamVerdict,
-  Plan,
+  PlanOffer,
   PracticeAnswerResult,
   PracticeRequest,
   PracticeSession,
@@ -396,13 +396,16 @@ class ApiService {
 
   // Undefined from a server that does not know about the trial yet.
   async getExplainerAccess(): Promise<ExplainerAccess | undefined> {
-    const res = await this.request<{ explainers?: ExplainerAccess }>('/entitlements');
-    return res.explainers;
+    const res = await this.request<{ explainers?: ExplainerAccess; expiresAt?: string | null }>('/entitlements');
+    if (res.explainers?.state !== 'premium') return res.explainers;
+    return { ...res.explainers, premiumUntil: res.expiresAt ?? undefined };
   }
 
-  async getPlans(): Promise<Plan[]> {
-    const res = await this.request<{ items: Plan[] }>('/plans');
-    return res.items ?? [];
+  async getPlans(): Promise<PlanOffer> {
+    const res = await this.request<{ items: PlanOffer['plans']; payUrl?: string }>('/plans');
+    // Only ever a Telegram link.
+    const payUrl = res.payUrl?.startsWith('https://t.me/') ? res.payUrl : undefined;
+    return { plans: res.items ?? [], payUrl };
   }
 
   async startPractice(request: Exclude<PracticeRequest, { kind: 'retry' }>): Promise<PracticeSession> {
