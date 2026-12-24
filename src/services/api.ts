@@ -7,7 +7,9 @@ import type {
   MockExamResult,
   MockExamSession,
   MockExamVerdict,
-  Plan,
+  PaymentStatus,
+  PayProvider,
+  PlanOffer,
   PracticeAnswerResult,
   PracticeRequest,
   PracticeSession,
@@ -396,13 +398,35 @@ class ApiService {
 
   // Undefined from a server that does not know about the trial yet.
   async getExplainerAccess(): Promise<ExplainerAccess | undefined> {
-    const res = await this.request<{ explainers?: ExplainerAccess }>('/entitlements');
-    return res.explainers;
+    const res = await this.request<{ explainers?: ExplainerAccess; expiresAt?: string | null }>('/entitlements');
+    if (res.explainers?.state !== 'premium') return res.explainers;
+    return { ...res.explainers, premiumUntil: res.expiresAt ?? undefined };
   }
 
-  async getPlans(): Promise<Plan[]> {
-    const res = await this.request<{ items: Plan[] }>('/plans');
-    return res.items ?? [];
+  async getPlans(): Promise<PlanOffer> {
+    const res = await this.request<{ items: PlanOffer['plans']; providers?: string[] }>('/plans');
+    const known = (p: string): p is PayProvider => p === 'payme' || p === 'click' || p === 'uzum';
+    return { plans: res.items ?? [], providers: (res.providers ?? []).filter(known) };
+  }
+
+  startPayment(planId: number, provider: PayProvider): Promise<{ id: string; checkoutUrl: string }> {
+    return this.request('/billing/payments', {
+      method: 'POST',
+      body: { planId, provider, telegram: this.isTelegram() },
+      idempotent: true,
+    });
+  }
+
+  getPayment(id: string): Promise<{ id: string; status: PaymentStatus }> {
+    return this.request(`/billing/payments/${encodeURIComponent(id)}`);
+  }
+
+  // The recordings of questions already on screen, once they are unlocked.
+  async getAudio(questionIds: string[]): Promise<Record<string, string>> {
+    const res = await this.request<{ items: Record<string, string> }>(
+      `/explainers/audio?locale=${this.locale}&ids=${questionIds.map(encodeURIComponent).join(',')}`,
+    );
+    return res.items ?? {};
   }
 
   async startPractice(request: Exclude<PracticeRequest, { kind: 'retry' }>): Promise<PracticeSession> {

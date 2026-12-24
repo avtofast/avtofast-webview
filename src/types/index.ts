@@ -278,6 +278,17 @@ export interface LearningProfile {
 export interface ExplainerAccess {
   state: 'premium' | 'trial' | 'locked';
   trialEndsAt: string;
+  // When Premium ends; absent without it.
+  premiumUntil?: string;
+}
+
+export type PayProvider = 'payme' | 'click' | 'uzum';
+export type PaymentStatus = 'pending' | 'paid' | 'cancelled' | 'refunded';
+
+// What is on sale. No providers means nothing is yet.
+export interface PlanOffer {
+  plans: Plan[];
+  providers: PayProvider[];
 }
 
 export interface Plan {

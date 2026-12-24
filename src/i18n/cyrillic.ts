@@ -2,7 +2,7 @@
 // one written in the other script, so it is made from uz.ts rather than kept
 // by hand. Placeholders ({n}) and the names below stay as they are.
 
-const KEEP = /^(Avtofast|Telegram|AI|Google|Apple|Payme|Click|Premium|QR|ID|PDF|iOS|Android|Prepdrive|XP)$/;
+const KEEP = /^(Avtofast|Telegram|AI|Google|Apple|Payme|Click|Uzum|Premium|QR|ID|PDF|iOS|Android|Prepdrive|XP)$/;
 
 // Russian loanwords keep their Russian spelling in Uzbek Cyrillic
 // (soft sign, ц). Stems: suffixes follow as usual ("avtomobilga").

@@ -33,6 +33,11 @@ interface AppContextType {
   // Whether the audio and video explanations are open to this learner. Null
   // while unknown, which locks nobody out.
   explainerAccess: ExplainerAccess | null;
+  refreshAccess: () => void;
+  // The Premium sheet opens over any screen.
+  premiumOpen: boolean;
+  openPremium: () => void;
+  closePremium: () => void;
   // The placement test runs full-screen too.
   diagnosticOpen: boolean;
   openDiagnostic: () => void;
@@ -82,6 +87,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [signDrill, setSignDrill] = useState<{ group?: string } | null>(null);
   const [learning, setLearning] = useState<LearningProfile | null>(null);
   const [explainerAccess, setExplainerAccess] = useState<ExplainerAccess | null>(null);
+  const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
@@ -238,6 +244,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
+  const openPremium = useCallback(() => setPremiumOpen(true), []);
+  const closePremium = useCallback(() => setPremiumOpen(false), []);
+
   const startSignDrill = useCallback(
     (group?: string) => {
       haptic('medium');
@@ -301,6 +310,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         closePractice,
         learning,
         explainerAccess,
+        refreshAccess: loadAccess,
+        premiumOpen,
+        openPremium,
+        closePremium,
         diagnosticOpen,
         openDiagnostic,
         closeDiagnostic,

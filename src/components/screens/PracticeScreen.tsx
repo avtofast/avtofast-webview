@@ -17,7 +17,6 @@ import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavig
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
 import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
 import { useSpokenAudio } from '@/components/test/AudioExplanation';
-import { PremiumSheet } from '@/components/premium/PremiumSheet';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
 import type { PracticeRequest, PracticeSession, Question } from '@/types';
@@ -78,7 +77,7 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { tit
 }
 
 export function PracticeScreen() {
-  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, showToast } = useApp();
+  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, premiumOpen, openPremium: showPremium, showToast } = useApp();
   const { haptic } = useTelegram();
   const { t, rich, lang } = useT();
 
@@ -93,7 +92,6 @@ export function PracticeScreen() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainerOpen, setExplainerOpen] = useState(false);
-  const [premiumOpen, setPremiumOpen] = useState(false);
 
   const shownAt = useRef(0);
   const completed = useRef(false);
@@ -191,7 +189,8 @@ export function PracticeScreen() {
   const openPremium = () => {
     cancelAutoNext();
     haptic('light');
-    setPremiumOpen(true);
+    player.pause();
+    showPremium();
   };
   const onAudio = () => {
     if (locked) return openPremium();
@@ -206,6 +205,29 @@ export function PracticeScreen() {
     setExplainOpen(false);
     openExplainer(!explainerOpen);
   };
+
+  // Premium bought in the middle of a test opens its recordings at once.
+  const hasPremium = explainerAccess?.state === 'premium';
+  const lockedIds = useMemo(() => session?.questions.filter((q) => q.audioLocked).map((q) => q.id.split('#')[0]) ?? [], [session]);
+  useEffect(() => {
+    if (!hasPremium || lockedIds.length === 0) return;
+    let live = true;
+    api
+      .getAudio(lockedIds)
+      .then((audio) => {
+        if (!live) return;
+        const unlock = (q: Question): Question => {
+          const audioUrl = audio[q.id.split('#')[0]];
+          return audioUrl ? { ...q, audioUrl, audioLocked: undefined } : q;
+        };
+        setSession((s) => s && { ...s, questions: s.questions.map(unlock) });
+        setRepeat((r) => r && { ...r, questions: r.questions.map(unlock) });
+      })
+      .catch((err) => console.warn('practice: recordings failed', err));
+    return () => {
+      live = false;
+    };
+  }, [hasPremium, lockedIds]);
 
   const markCompleted = useCallback(() => {
     if (!session?.id || repeat || completed.current || answeredCount === 0) return;
@@ -641,8 +663,6 @@ export function PracticeScreen() {
           </div>
         </footer>
       )}
-
-      <PremiumSheet isOpen={premiumOpen} onClose={() => setPremiumOpen(false)} />
 
       <BottomSheet
         isOpen={confirmFinish}

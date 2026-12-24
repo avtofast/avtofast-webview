@@ -1,20 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Brain, Check, CircleCheck, Flame, Languages, LogOut, Moon, Send, Star, Target, Trophy, User } from 'lucide-react';
+import { Brain, Check, CircleCheck, Crown, Flame, Languages, LogOut, Moon, Send, Star, Target, Trophy, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Badge, BigStat, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, StatStrip } from '@/components/ui/Surface';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { shortDate } from '@/components/premium/PremiumSheet';
 import { htmlLang, LANGS, useT, type Lang } from '@/i18n';
 
 // Each language is named in itself.
 const LANGUAGE_NAMES: Record<Lang, string> = { uz: "O'zbekcha", oz: 'Ўзбекча', ru: 'Русский' };
 
 export function ProfileScreen() {
-  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage } = useApp();
+  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium } = useApp();
   const { user, isTelegram } = useTelegram();
   const { t, lang } = useT();
   const [langOpen, setLangOpen] = useState(false);
@@ -84,6 +85,24 @@ export function ProfileScreen() {
           />
         </div>
       </Card>
+
+      <ListGroup>
+        <Row
+          leading={<IconTile icon={Crown} color="#D97706" />}
+          title={t('premium.title')}
+          subtitle={
+            explainerAccess?.state === 'premium'
+              ? explainerAccess.premiumUntil
+                ? t('premium.rowActive', { date: shortDate(explainerAccess.premiumUntil) })
+                : t('premium.rowForever')
+              : explainerAccess?.state === 'trial'
+                ? t('premium.rowTrial', { date: shortDate(explainerAccess.trialEndsAt) })
+                : t('premium.rowLocked')
+          }
+          chevron
+          onClick={openPremium}
+        />
+      </ListGroup>
 
       {/* Learning */}
       <section>
