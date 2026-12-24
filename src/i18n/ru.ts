@@ -444,6 +444,7 @@ export const ru: Record<MessageKey, Entry> = {
   'profile.signIn': 'Войти через Telegram',
   'profile.signInText': 'Результаты сохранятся в Telegram и в любом браузере. Результаты гостя не переносятся.',
   'profile.logout': 'Выйти',
+  'profile.carModel': 'Модель автомобиля в видео (цвет изменён)',
   'profile.logoutText': 'Выйти в этом браузере. Ваши результаты сохранятся.',
 
   // --- AI tutor (coming soon) ---

@@ -26,6 +26,9 @@ export interface Question {
   // needs Premium, only audioLocked is set.
   audioUrl?: string;
   audioLocked?: boolean;
+  // The filmed explanation, with a voice; videoUrl is the bank's silent clip.
+  explainerVideoUrl?: string;
+  explainerVideoLocked?: boolean;
   text: string;
   options: QuestionOption[];
   correctOptionId?: string;

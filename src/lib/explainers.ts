@@ -2,14 +2,18 @@ import type { Lang } from '@/i18n';
 import { resolveMediaUrl } from '@/services/api';
 import type { Question } from '@/types';
 
-// Short animations, made for the questions people most often misread. The
-// first ones ship with the app; the recordings come with the question.
+// The first animations ship with the app. Newer films, like the recordings,
+// come with the question.
 const ANIMATED = new Set(['pd_2135', 'pd_2198', 'pd_1297']);
 
 export interface Explainer {
-  // Absent on most questions: they have a recording but no animation.
+  // What the question has. A film can come out before the recording does, and
+  // most recordings have no film.
+  hasVideo: boolean;
+  hasAudio: boolean;
+  // The server's word that this learner needs Premium; no addresses then.
+  locked: boolean;
   videoUrl?: string;
-  // Absent while the explanation is locked.
   audioUrl?: string;
 }
 
@@ -17,10 +21,11 @@ export function explainerFor(question: Question | undefined, lang: Lang): Explai
   // A missed question comes back as "<id>#again", then "<id>#again+".
   const id = question?.id.split('#')[0];
   if (!question || !id) return undefined;
-  const recorded = question.audioUrl ? resolveMediaUrl(question.audioUrl) : undefined;
-  if (ANIMATED.has(id)) {
-    const base = `/explainers/${id}-${lang}`;
-    return { videoUrl: `${base}.mp4`, audioUrl: recorded ?? `${base}.m4a` };
-  }
-  return recorded || question.audioLocked ? { audioUrl: recorded } : undefined;
+  const locked = Boolean(question.audioLocked || question.explainerVideoLocked);
+  const shipped = ANIMATED.has(id) && !locked ? `/explainers/${id}-${lang}` : undefined;
+  const videoUrl = question.explainerVideoUrl ? resolveMediaUrl(question.explainerVideoUrl) : shipped && `${shipped}.mp4`;
+  const audioUrl = question.audioUrl ? resolveMediaUrl(question.audioUrl) : shipped && `${shipped}.m4a`;
+  const hasVideo = Boolean(videoUrl || question.explainerVideoLocked || ANIMATED.has(id));
+  const hasAudio = Boolean(audioUrl || question.audioLocked);
+  return hasVideo || hasAudio ? { hasVideo, hasAudio, locked, videoUrl, audioUrl } : undefined;
 }

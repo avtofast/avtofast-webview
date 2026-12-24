@@ -14,6 +14,14 @@ import { htmlLang, LANGS, useT, type Lang } from '@/i18n';
 // Each language is named in itself.
 const LANGUAGE_NAMES: Record<Lang, string> = { uz: "O'zbekcha", oz: 'Ўзбекча', ru: 'Русский' };
 
+function CreditLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 focus-ring rounded">
+      {children}
+    </a>
+  );
+}
+
 export function ProfileScreen() {
   const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium } = useApp();
   const { user, isTelegram } = useTelegram();
@@ -200,6 +208,14 @@ export function ProfileScreen() {
           </ListGroup>
         </section>
       )}
+
+      {/* The car in the filmed explanations is CC BY: its author has to be named. */}
+      <p className="px-1 type-caption text-muted">
+        {t('profile.carModel')}:{' '}
+        <CreditLink href="https://sketchfab.com/3d-models/chevrolet-cobalt-ltz-6bbacfcb4c224acda978f5ee74554b58">Chevrolet Cobalt LTZ</CreditLink>,{' '}
+        <CreditLink href="https://sketchfab.com/uzbek_supra">uzb_rx7</CreditLink>,{' '}
+        <CreditLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</CreditLink>
+      </p>
 
       <BottomSheet isOpen={langOpen} onClose={() => setLangOpen(false)} title={t('profile.languageSheet')}>
         <div className="flex flex-col gap-3">

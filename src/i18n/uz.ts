@@ -406,6 +406,7 @@ export const uz = {
   'profile.signIn': 'Telegram orqali kirish',
   'profile.signInText': "Natijalaringiz Telegram va istalgan brauzerda saqlanadi. Mehmon natijalari ko'chmaydi.",
   'profile.logout': 'Chiqish',
+  'profile.carModel': "Videolardagi avtomobil modeli (rangi o'zgartirilgan)",
   'profile.logoutText': 'Shu brauzerdan chiqish. Natijalaringiz saqlanib qoladi.',
 
   // --- AI tutor (coming soon) ---

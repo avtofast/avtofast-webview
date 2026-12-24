@@ -166,7 +166,7 @@ export function PracticeScreen() {
   // Open before the answer too: hearing the rule first is a way to learn it.
   const explainer = explainerFor(question, lang);
   // The server's word on this question counts too: a trial can end mid-session.
-  const locked = explainerAccess?.state === 'locked' || Boolean(explainer && !explainer.audioUrl);
+  const locked = explainerAccess?.state === 'locked' || Boolean(explainer?.locked);
   const { player, element: audioElement } = useSpokenAudio(finished || locked ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
@@ -572,11 +572,13 @@ export function PracticeScreen() {
                     explanation={answer.explanation}
                     reference={answer.reference}
                     audio={
-                      explainer && {
-                        player,
-                        onLocked: locked ? openPremium : undefined,
-                        onTrial: explainerAccess?.state === 'trial',
-                      }
+                      explainer?.hasAudio
+                        ? {
+                            player,
+                            onLocked: locked ? openPremium : undefined,
+                            onTrial: explainerAccess?.state === 'trial',
+                          }
+                        : undefined
                     }
                     open={explainOpen}
                     onOpenChange={openWhy}
@@ -600,7 +602,7 @@ export function PracticeScreen() {
               </IconButton>
             </span>
             {/* Audio and video at the two ends, where the question has them. */}
-            {explainer && <AudioButton locked={locked} player={player} onClick={onAudio} />}
+            {explainer?.hasAudio && <AudioButton locked={locked} player={player} onClick={onAudio} />}
             <KeyHints />
             {why && <WhyButton look={!ends ? 'wide' : explainer ? 'tight' : undefined} onClick={() => openWhy(true)} />}
             {/* No "next" button: a swipe moves on. A right answer moves on by
@@ -627,7 +629,7 @@ export function PracticeScreen() {
               !why && <SwipeHint />
             )}
             <span className="contents md:flex md:items-center md:gap-3 md:ml-auto">
-              {explainer?.videoUrl && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
+              {explainer?.hasVideo && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
               {!ends && (
                 <span className="hidden md:contents">
                   <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" onClick={goNext}>

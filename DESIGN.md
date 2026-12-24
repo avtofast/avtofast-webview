@@ -129,7 +129,7 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   tap. There is no "Next" button either: a right answer moves on by itself, a wrong one
   stays to be read until the learner swipes. A button appears only where the test ends.
 - **Audio and video at the two ends of the bar** (`ExplainerButtons`): round 52px icons,
-  headphones left, play right, only on questions whose explanation is recorded. They work
+  headphones left, play right, each only on questions that have a recording or a film. They work
   before the answer as well as after it. Playing: solid blue, pause with a progress ring, or
   a picture icon that brings the picture back. A right answer does not move on while one
   plays, and a tap after a right answer cancels the move. Free for the learner's first 3
