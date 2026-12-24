@@ -67,6 +67,7 @@ interface BackendQuestion {
   image?: { url: string };
   videoUrl?: string;
   audioUrl?: string;
+  audioLocked?: boolean;
   source?: { reference?: string };
   prompt: string;
   choices: Array<{ id: string; text: string; position: number }>;
@@ -97,6 +98,7 @@ function toQuestion(item: BackendQuestion): Question {
     imageUrl: item.image?.url || undefined,
     videoUrl: item.videoUrl || undefined,
     audioUrl: item.audioUrl || undefined,
+    audioLocked: item.audioLocked || undefined,
     text: item.prompt,
     options: [...item.choices]
       .sort((a, b) => a.position - b.position)

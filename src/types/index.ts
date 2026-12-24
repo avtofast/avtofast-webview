@@ -22,7 +22,10 @@ export interface Question {
   category: string;
   imageUrl?: string;
   videoUrl?: string;
+  // The spoken explanation, in the learner's language. When it exists but
+  // needs Premium, only audioLocked is set.
   audioUrl?: string;
+  audioLocked?: boolean;
   text: string;
   options: QuestionOption[];
   correctOptionId?: string;

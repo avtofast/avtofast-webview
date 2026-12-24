@@ -166,8 +166,9 @@ export function PracticeScreen() {
 
   const answer = question ? answers[question.id] : undefined;
   // Open before the answer too: hearing the rule first is a way to learn it.
-  const explainer = explainerFor(question?.id, lang);
-  const locked = explainerAccess?.state === 'locked';
+  const explainer = explainerFor(question, lang);
+  // The server's word on this question counts too: a trial can end mid-session.
+  const locked = explainerAccess?.state === 'locked' || Boolean(explainer && !explainer.audioUrl);
   const { player, element: audioElement } = useSpokenAudio(finished || locked ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
@@ -627,7 +628,7 @@ export function PracticeScreen() {
               !why && <SwipeHint />
             )}
             <span className="contents md:flex md:items-center md:gap-3 md:ml-auto">
-              {explainer && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
+              {explainer?.videoUrl && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
               {!ends && (
                 <span className="hidden md:contents">
                   <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" onClick={goNext}>

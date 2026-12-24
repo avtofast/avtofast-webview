@@ -1,19 +1,26 @@
 import type { Lang } from '@/i18n';
+import { resolveMediaUrl } from '@/services/api';
+import type { Question } from '@/types';
 
-// Spoken explanations with a short animation, made for the questions people
-// most often misread. The files ship with the app while the first ones are
-// being reviewed; after that they belong with the question on the server.
-const EXPLAINED = new Set(['pd_2135', 'pd_2198', 'pd_1297']);
+// Short animations, made for the questions people most often misread. The
+// first ones ship with the app; the recordings come with the question.
+const ANIMATED = new Set(['pd_2135', 'pd_2198', 'pd_1297']);
 
 export interface Explainer {
-  videoUrl: string;
-  audioUrl: string;
+  // Absent on most questions: they have a recording but no animation.
+  videoUrl?: string;
+  // Absent while the explanation is locked.
+  audioUrl?: string;
 }
 
-export function explainerFor(questionId: string | undefined, lang: Lang): Explainer | undefined {
+export function explainerFor(question: Question | undefined, lang: Lang): Explainer | undefined {
   // A missed question comes back as "<id>#again", then "<id>#again+".
-  const id = questionId?.split('#')[0];
-  if (!id || !EXPLAINED.has(id)) return undefined;
-  const base = `/explainers/${id}-${lang}`;
-  return { videoUrl: `${base}.mp4`, audioUrl: `${base}.m4a` };
+  const id = question?.id.split('#')[0];
+  if (!question || !id) return undefined;
+  const recorded = question.audioUrl ? resolveMediaUrl(question.audioUrl) : undefined;
+  if (ANIMATED.has(id)) {
+    const base = `/explainers/${id}-${lang}`;
+    return { videoUrl: `${base}.mp4`, audioUrl: recorded ?? `${base}.m4a` };
+  }
+  return recorded || question.audioLocked ? { audioUrl: recorded } : undefined;
 }
