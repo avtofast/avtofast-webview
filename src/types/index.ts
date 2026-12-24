@@ -21,12 +21,11 @@ export interface Question {
   id: string;
   category: string;
   imageUrl?: string;
-  videoUrl?: string;
   // The spoken explanation, in the learner's language. When it exists but
   // needs Premium, only audioLocked is set.
   audioUrl?: string;
   audioLocked?: boolean;
-  // The filmed explanation, with a voice; videoUrl is the bank's silent clip.
+  // The filmed explanation, with a voice.
   explainerVideoUrl?: string;
   explainerVideoLocked?: boolean;
   text: string;

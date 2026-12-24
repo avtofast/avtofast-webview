@@ -390,9 +390,7 @@ export function MockExamScreen() {
                   <QuestionLayout
                     key={question.id}
                     media={
-                      question.imageUrl || question.videoUrl ? (
-                        <QuestionMediaViewer imageUrl={question.imageUrl} videoUrl={question.videoUrl} revealVideo={Boolean(isResult)} />
-                      ) : null
+                      question.imageUrl ? <QuestionMediaViewer imageUrl={question.imageUrl} /> : null
                     }
                   >
                     <QuestionText eyebrow={`${t('common.questionN', { n: current + 1 })} · ${categoryMeta(question.category, lang).title}`}>

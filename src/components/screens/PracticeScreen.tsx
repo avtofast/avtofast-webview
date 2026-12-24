@@ -529,13 +529,9 @@ export function PracticeScreen() {
               <QuestionLayout
                 key={question.id}
                 media={
-                  question.imageUrl || question.videoUrl ? (
+                  question.imageUrl || explainer?.videoUrl ? (
                     <QuestionMediaViewer
                       imageUrl={question.imageUrl}
-                      videoUrl={question.videoUrl}
-                      revealVideo={Boolean(answer)}
-                      playVideo={Boolean(answer && !answer.isCorrect && !reviewing)}
-                      // Locked: the question keeps the free clip it had.
                       explainerUrl={locked ? undefined : explainer?.videoUrl}
                       explainerOpen={explainerOpen}
                     />

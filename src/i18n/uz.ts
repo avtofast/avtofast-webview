@@ -247,7 +247,6 @@ export const uz = {
   'explainer.listen': 'Izohni tinglash',
   'explainer.pause': "To'xtatish",
   'media.image': 'Rasm',
-  'media.video': 'Video yechim',
   'media.zoom': 'Rasmni kattalashtirish',
   'media.alt': 'Savol rasmi',
   'media.failed': 'Rasm yuklanmadi',

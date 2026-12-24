@@ -193,7 +193,7 @@ export function DiagnosticScreen() {
           {stage === 'test' && q && (
             <div key={q.id} className="animate-rise-in">
               <QuestionLayout
-                media={q.imageUrl || q.videoUrl ? <QuestionMediaViewer imageUrl={q.imageUrl} videoUrl={q.videoUrl} revealVideo={false} /> : null}
+                media={q.imageUrl ? <QuestionMediaViewer imageUrl={q.imageUrl} /> : null}
               >
                 <QuestionText eyebrow={t('common.questionN', { n: index + 1 })}>{q.text}</QuestionText>
                 <OptionList>

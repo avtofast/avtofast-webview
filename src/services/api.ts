@@ -65,7 +65,6 @@ interface BackendQuestion {
   id: string;
   category: string;
   image?: { url: string };
-  videoUrl?: string;
   audioUrl?: string;
   audioLocked?: boolean;
   explainerVideoUrl?: string;
@@ -98,7 +97,6 @@ function toQuestion(item: BackendQuestion): Question {
     id: item.id,
     category: item.category,
     imageUrl: item.image?.url || undefined,
-    videoUrl: item.videoUrl || undefined,
     audioUrl: item.audioUrl || undefined,
     audioLocked: item.audioLocked || undefined,
     explainerVideoUrl: item.explainerVideoUrl || undefined,

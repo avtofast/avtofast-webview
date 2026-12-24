@@ -269,7 +269,6 @@ export const ru: Record<MessageKey, Entry> = {
   'explainer.listen': 'Послушать объяснение',
   'explainer.pause': 'Пауза',
   'media.image': 'Рисунок',
-  'media.video': 'Видеоразбор',
   'media.zoom': 'Увеличить изображение',
   'media.alt': 'Изображение к вопросу',
   'media.failed': 'Изображение не загрузилось',

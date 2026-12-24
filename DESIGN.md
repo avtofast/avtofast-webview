@@ -133,17 +133,16 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   before the answer as well as after it. Playing: solid blue, pause with a progress ring, or
   a picture icon that brings the picture back. A right answer does not move on while one
   plays, and a tap after a right answer cancels the move. Free for the learner's first 3
-  days, then a small lock, and a tap opens `PremiumSheet`. Older silent clips keep their own
-  button on the picture and stay free. Nothing speaks before a tap, and only one voice at a
-  time (`useSpokenAudio`, shared with the row in "Nega?"). The official text in "Nega?" is
-  never locked.
+  days, then a small lock, and a tap opens `PremiumSheet`. The question bank's own clips are
+  never shown: they carry another product's watermark. Nothing speaks before a tap, and only
+  one voice at a time (`useSpokenAudio`, shared with the row in "Nega?"). The official text
+  in "Nega?" is never locked.
 - **Subscription sheet** (`PremiumSheet`): what it gives, the plans from `GET /plans`, what
   stays free. It opens only from a tap on something locked, and closing it returns to the
   same question.
-- **A wrong answer is shown, then asked again** (practice): where the question has a clip, it
-  plays at once in the picture's place (about five seconds, muted). After the last question
-  the missed ones come back until each is answered right. That round stays on the device and
-  never changes the score, which counts first answers only.
+- **A wrong answer is asked again** (practice): after the last question the missed ones come
+  back until each is answered right. That round stays on the device and never changes the
+  score, which counts first answers only.
 - **The exam is live** (`MockExamScreen`, format `official_20_live`): an answer is final and
   judged at once by the server, the header counts mistakes against the limit, and one over
   it ends the exam. Explanations wait for the result, whose main action is to work through
