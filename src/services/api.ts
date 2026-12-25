@@ -4,6 +4,7 @@ import type {
   ExplainerAccess,
   OpenedExplainer,
   LearningProfile,
+  LessonStatus,
   ExamRules,
   MockExamResult,
   MockExamSession,
@@ -370,9 +371,20 @@ class ApiService {
     return res.examRules;
   }
 
+  // Answers on their way to the server. What it counts — the day's goal, how
+  // much of the lesson is left — is asked for once they are there, but not
+  // waited for long.
+  private saving = new Set<Promise<unknown>>();
+
+  private async answersSaved(): Promise<void> {
+    if (this.saving.size === 0) return;
+    await Promise.race([Promise.allSettled([...this.saving]), new Promise((done) => setTimeout(done, 4000))]);
+  }
+
   async getDashboard(): Promise<Dashboard> {
+    await this.answersSaved();
     const d = await this.request<Dashboard>('/dashboard');
-    return { ...d, weakCategories: d.weakCategories ?? [] };
+    return { ...d, lesson: d.lesson ?? { answered: 0, target: d.dailyGoal.target, partSize: 20 }, weakCategories: d.weakCategories ?? [] };
   }
 
   async getTopics(): Promise<TopicSummary[]> {
@@ -433,9 +445,10 @@ class ApiService {
       body.mode = 'ticket';
       body.ticketNumber = request.ticketNumber;
     } else if (request.kind === 'lesson') {
-      // As long as the learner's daily goal, which the server keeps.
+      // The server knows which part of the day's lesson comes now.
       body.mode = 'lesson';
       delete body.questionCount;
+      await this.answersSaved();
     } else if (request.kind === 'traps') {
       body.mode = 'traps';
     } else if (request.kind === 'mistakes') {
@@ -446,16 +459,16 @@ class ApiService {
       if (request.category) body.category = request.category;
     }
 
-    const res = await this.request<{ id: string; questions: BackendQuestion[] }>('/practice-sessions', {
+    const res = await this.request<{ id: string; questions: BackendQuestion[]; lesson?: LessonStatus }>('/practice-sessions', {
       method: 'POST',
       body,
       idempotent: true,
     }).catch((err) => {
       // No trap questions left for now is an empty set, not a failure.
-      if (request.kind === 'traps' && err instanceof ApiError && err.status === 404) return { id: '', questions: [] };
+      if (request.kind === 'traps' && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
       throw err;
     });
-    return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion) };
+    return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };
   }
 
   // The placement test is a practice session in mode "diagnostic": the
@@ -511,11 +524,13 @@ class ApiService {
     choiceId: string,
     elapsedMs: number,
   ): Promise<PracticeAnswerResult> {
-    const res = await this.request<PracticeAnswerResult>(`/practice-sessions/${sessionId}/answers`, {
+    const sent = this.request<PracticeAnswerResult>(`/practice-sessions/${sessionId}/answers`, {
       method: 'POST',
       body: { questionId, selectedChoiceId: choiceId, elapsedMs: Math.round(elapsedMs) },
       idempotent: true,
     });
+    this.saving.add(sent);
+    const res = await sent.finally(() => this.saving.delete(sent));
     return { ...res, reference: specificReference(res.reference) ?? '' };
   }
 

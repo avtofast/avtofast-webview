@@ -106,6 +106,7 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 | `Card`, `ListGroup`, `Row` | `ui/Surface.tsx` | rows ≥56px with inset hairlines |
 | `Badge`, `IconTile`, `ProgressBar`, `Segmented`, `BigStat`, `StatStrip`, `SearchField`, `Notice`, `Skeleton`, `PageHeader`, `SectionHeader` | `ui/Surface.tsx` | |
 | `BottomSheet` | `ui/BottomSheet.tsx` | portalled to `<body>`; sheet on phones, dialog from `md` |
+| `LessonBar` | `learning/LessonBar.tsx` | the day's lesson in parts of 20: green done, blue now, `surface-3` to come; on the home card and after a part |
 | `ProgressRing` | `ui/ProgressRing.tsx` | track from `--ring-track` |
 | `OptionButton`, `OptionList` | `test/OptionButton.tsx` | state shown as a 2px inner ring — no layout shift; sizes come from the question density |
 | `QuestionLayout`, `QuestionText` | `test/QuestionLayout.tsx` | fits a question to the screen, see §6 |

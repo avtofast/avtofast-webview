@@ -93,12 +93,21 @@ export interface WeakCategory {
   dueMistakes: number;
 }
 
+// How far the learner is with today's lesson, in questions. It is given
+// partSize at a time.
+export interface LessonStatus {
+  answered: number;
+  target: number;
+  partSize: number;
+}
+
 // GET /dashboard, as the home and profile screens read it.
 export interface Dashboard {
   xp: number;
   level: number;
   streakDays: number;
   dailyGoal: { completed: number; target: number };
+  lesson: LessonStatus;
   readinessScore: number;
   accuracyPercent: number;
   completedMockExams: number;
@@ -118,7 +127,7 @@ export type PracticeRequest =
   | { kind: 'ticket'; ticketNumber: number }
   | { kind: 'sign'; code: string; title: string }
   // "Bugungi dars": due reviews, the weakest topics, and a mix — chosen by
-  // the server's learning engine.
+  // the server's learning engine, the next part of the day's lesson each time.
   | { kind: 'lesson' }
   // "Qopqonli savollar": what learners most often get wrong at the first try.
   | { kind: 'traps' }
@@ -128,6 +137,8 @@ export interface PracticeSession {
   id: string;
   request: PracticeRequest;
   questions: Question[];
+  // A lesson only: how far it was when this part began.
+  lesson?: LessonStatus;
 }
 
 export interface PracticeAnswerResult {

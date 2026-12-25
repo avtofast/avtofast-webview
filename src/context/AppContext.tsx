@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Dashboard, ExplainerAccess, LearningProfile, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
+import type { Dashboard, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
@@ -25,7 +25,8 @@ interface AppContextType {
   // The practice screen is a full-screen overlay over whichever tab opened it.
   practiceRequest: PracticeRequest | null;
   startPractice: (request: PracticeRequest) => void;
-  closePractice: () => void;
+  // With how far today's lesson is, when it was one.
+  closePractice: (lesson?: LessonStatus) => void;
 
   // What the learner knows (GET /me/learning); null until loaded. A missing
   // diagnostic means the placement test has not been taken yet.
@@ -163,7 +164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { questions } = DAILY.find((d) => d.id === daily)!;
       const seq = ++goalSeq.current;
       // On the screen at once; the server's numbers follow.
-      setDashboard((d) => d && { ...d, dailyGoal: { ...d.dailyGoal, target: questions } });
+      setDashboard((d) => d && { ...d, dailyGoal: { ...d.dailyGoal, target: questions }, lesson: { ...d.lesson, target: questions } });
       keepDaily(daily);
       api
         .setDailyGoal(questions)
@@ -274,8 +275,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [haptic, loadAccess],
   );
 
-  const closePractice = useCallback(() => {
+  const closePractice = useCallback((lesson?: LessonStatus) => {
     setPracticeRequest(null);
+    // On the screen at once; the server's numbers follow.
+    if (lesson) setDashboard((d) => d && { ...d, lesson: { ...d.lesson, answered: lesson.answered } });
     // Scores and coverage changed: the topic list and home stats should show it.
     refresh();
   }, [refresh]);

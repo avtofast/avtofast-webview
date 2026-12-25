@@ -16,11 +16,14 @@ import { Badge, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, Skel
 import { OptionButton, OptionList, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
+import { LessonBar } from '@/components/learning/LessonBar';
 import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
 import { useSpokenAudio } from '@/components/test/AudioExplanation';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
-import type { OpenedExplainer, PracticeRequest, PracticeSession, Question } from '@/types';
+import { studyMinutes } from '@/lib/goal';
+import { lessonParts } from '@/lib/lesson';
+import type { LessonStatus, OpenedExplainer, PracticeRequest, PracticeSession, Question } from '@/types';
 import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
 import { useT, type Lang, type TFunction } from '@/i18n';
 
@@ -51,7 +54,7 @@ interface RepeatRound {
   answers: Record<string, AnswerRecord>;
 }
 
-function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { title: string; subtitle: string } {
+function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang, lesson: LessonStatus | undefined, finished: boolean): { title: string; subtitle: string } {
   const topicOrAll = (category?: string) => (category ? categoryMeta(category, lang).title : t('practice.allTopics'));
   if (request.kind === 'topic_test') {
     return { title: categoryMeta(request.category, lang).title, subtitle: t('unit.test', { n: request.testIndex }) };
@@ -64,6 +67,10 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { tit
   }
   if (request.kind === 'retry') {
     return { title: t('practice.retryTitle'), subtitle: t('unit.qTa', { n: request.questions.length }) };
+  }
+  if (request.kind === 'lesson' && lesson) {
+    const { current, total } = lessonParts(lesson);
+    return { title: t('practice.lessonTitle'), subtitle: finished ? t('lesson.partOf', { n: current, total }) : t('lesson.part', { n: current }) };
   }
   if (request.kind === 'lesson') {
     return { title: t('practice.lessonTitle'), subtitle: t('practice.lessonSubtitle') };
@@ -307,8 +314,8 @@ export function PracticeScreen() {
   const close = useCallback(() => {
     cancelAutoNext();
     markCompleted();
-    closePractice();
-  }, [markCompleted, closePractice]);
+    closePractice(session?.lesson && { ...session.lesson, answered: session.lesson.answered + Object.keys(firstAnswers).length });
+  }, [markCompleted, closePractice, session, firstAnswers]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -442,9 +449,12 @@ export function PracticeScreen() {
 
   if (!practiceRequest) return null;
 
+  // A lesson of several parts, and this is one of them (not an extra one after
+  // the day's lesson was done).
+  const lesson = session?.lesson && session.lesson.answered < session.lesson.target && lessonParts(session.lesson).total > 1 ? session.lesson : undefined;
   const { title, subtitle } = repeat
     ? { title: t('practice.repeatTitle'), subtitle: t('practice.repeatSubtitle') }
-    : sessionTitle(practiceRequest, t, lang);
+    : sessionTitle(practiceRequest, t, lang, lesson, finished);
   const lastStep = !reviewing && (current === total - 1 || answeredCount === total);
   const finishLabel = toRepeat.length > 0 ? t('practice.toRepeat') : t('practice.finishTest');
 
@@ -551,6 +561,7 @@ export function PracticeScreen() {
               questions={questions}
               answers={answers}
               repeated={repeated}
+              lesson={lesson && { ...lesson, answered: lesson.answered + answeredCount }}
               onReview={(i) => {
                 setReviewing(true);
                 setFinished(false);
@@ -788,12 +799,85 @@ interface ResultsViewProps {
   answers: Record<string, AnswerRecord>;
   // The misses were worked through until each was answered right.
   repeated: boolean;
+  // This was a part of a longer lesson: how far the lesson is now.
+  lesson?: LessonStatus;
   onReview: (index: number) => void;
   onRetry: () => void;
   onMistakes?: () => void;
   onNextTest?: () => void;
   nextLabel: string;
   onClose: () => void;
+}
+
+// A part of the day's lesson is over: what is left of the day comes first, the
+// score of the part after it.
+function LessonPartCard({ t, lesson, stats }: { t: TFunction; lesson: LessonStatus; stats: React.ComponentProps<typeof StatStrip>['items'] }) {
+  const parts = lessonParts(lesson);
+  const min = studyMinutes(parts.next);
+  const text = parts.done
+    ? t('lesson.doneText')
+    : parts.started
+      ? t('lesson.partLeft', { n: parts.next })
+      : t(parts.finished * 2 === parts.total ? 'lesson.half' : 'lesson.nextPart', { min });
+  return (
+    <Card float className="flex flex-col items-center text-center gap-5 !p-6">
+      <LessonBar
+        total={parts.total}
+        finished={parts.finished}
+        current={parts.started ? parts.current : undefined}
+        label={t('lesson.barAria', { total: parts.total, done: parts.finished })}
+      />
+      <div>
+        {parts.started ? (
+          <Badge tone="brand">{t('lesson.partOf', { n: parts.current, total: parts.total })}</Badge>
+        ) : (
+          <Badge tone="success" icon={<Check className="w-3.5 h-3.5" strokeWidth={3} />}>
+            {t('lesson.partDone', { n: parts.finished })}
+          </Badge>
+        )}
+        <h2 className="type-display text-ink mt-3">{parts.done ? t('home.next.lessonDoneTitle') : t('lesson.left', { n: parts.left })}</h2>
+        <p className="type-body text-muted mt-1 max-w-sm">{text}</p>
+      </div>
+      <div className="w-full pt-4 border-t border-line">
+        <StatStrip items={stats} />
+      </div>
+    </Card>
+  );
+}
+
+function LessonPartButtons({
+  t,
+  lesson,
+  mistakes,
+  onNext,
+  onMistakes,
+  onClose,
+}: {
+  t: TFunction;
+  lesson: LessonStatus;
+  mistakes: number;
+  onNext: () => void;
+  onMistakes?: () => void;
+  onClose: () => void;
+}) {
+  const parts = lessonParts(lesson);
+  return (
+    <div className="flex flex-col gap-2.5">
+      {!parts.done && (
+        <Button block onClick={onNext} trailing={<ArrowRight className="w-5 h-5" />}>
+          {t(parts.started ? 'lesson.continue' : 'lesson.start', { n: parts.current })}
+        </Button>
+      )}
+      {onMistakes && (
+        <Button block variant="danger-soft" icon={<Target className="w-5 h-5" />} onClick={onMistakes}>
+          {t('practice.redoMistakes', { n: mistakes })}
+        </Button>
+      )}
+      <Button block variant={parts.done ? 'primary' : 'secondary'} onClick={onClose}>
+        {parts.done ? t('common.close') : t('lesson.later')}
+      </Button>
+    </div>
+  );
 }
 
 function ResultsView({
@@ -806,6 +890,7 @@ function ResultsView({
   questions,
   answers,
   repeated,
+  lesson,
   onReview,
   onRetry,
   onMistakes,
@@ -840,73 +925,80 @@ function ResultsView({
     : percent >= 60
       ? { tone: 'warning' as const, title: t('practice.verdictCloseTitle'), text: t('practice.verdictCloseText', { rule: examPassRule(t) }) }
       : { tone: 'danger' as const, title: t('practice.verdictLowTitle'), text: t('practice.verdictLowText') };
+  const stats = [
+    { label: t('common.correct'), value: correct, tone: 'text-success-text' },
+    { label: t('practice.statWrong'), value: wrong.length, tone: wrong.length ? 'text-danger-text' : undefined },
+    ...(lesson && skipped === 0 ? [] : [{ label: t('practice.statSkipped'), value: skipped }]),
+    { label: t('practice.statPace'), value: avgSeconds ? t('unit.seconds', { n: avgSeconds }) : '—' },
+  ];
   const ringColor = verdict.tone === 'success' ? '#16A34A' : verdict.tone === 'warning' ? '#D97706' : '#DC2626';
 
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col gap-6 pb-6 animate-rise-in">
-      <Card float className="flex flex-col items-center text-center gap-4 !p-6">
-        <ProgressRing
-          progress={percent}
-          size={132}
-          strokeWidth={10}
-          color={ringColor}
-          label={
-            <span className="flex flex-col items-center">
-              <span className="text-[36px] leading-none font-bold tracking-[-0.04em] text-ink">
-                {correct}
-                <span className="text-[20px] text-muted">/{total}</span>
+      {lesson ? (
+        <LessonPartCard t={t} lesson={lesson} stats={stats} />
+      ) : (
+        <Card float className="flex flex-col items-center text-center gap-4 !p-6">
+          <ProgressRing
+            progress={percent}
+            size={132}
+            strokeWidth={10}
+            color={ringColor}
+            label={
+              <span className="flex flex-col items-center">
+                <span className="text-[36px] leading-none font-bold tracking-[-0.04em] text-ink">
+                  {correct}
+                  <span className="text-[20px] text-muted">/{total}</span>
+                </span>
+                <span className="type-caption text-muted mt-1">{percent}%</span>
               </span>
-              <span className="type-caption text-muted mt-1">{percent}%</span>
-            </span>
-          }
-        />
-        <div>
-          <Badge tone={verdict.tone}>{examReady ? t('practice.passMark') : t('practice.toPass', { n: Math.ceil(EXAM_PASS_RATIO * total) })}</Badge>
-          <h2 className="type-h1 text-ink mt-3">{verdict.title}</h2>
-          <p className="type-body text-muted mt-1 max-w-sm">{verdict.text}</p>
-        </div>
-        <div className="w-full pt-4 border-t border-line">
-          <StatStrip
-            items={[
-              { label: t('common.correct'), value: correct, tone: 'text-success-text' },
-              { label: t('practice.statWrong'), value: wrong.length, tone: wrong.length ? 'text-danger-text' : undefined },
-              { label: t('practice.statSkipped'), value: skipped },
-              { label: t('practice.statPace'), value: avgSeconds ? t('unit.seconds', { n: avgSeconds }) : '—' },
-            ]}
+            }
           />
-        </div>
-        {repeated && (
-          <Badge tone="success" icon={<Check className="w-3.5 h-3.5" strokeWidth={3} />}>
-            {t('practice.repeated')}
-          </Badge>
-        )}
-        {bestStreak >= 3 && (
-          <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
-            {t('practice.bestStreak', { n: bestStreak })}
-          </Badge>
-        )}
-      </Card>
+          <div>
+            <Badge tone={verdict.tone}>{examReady ? t('practice.passMark') : t('practice.toPass', { n: Math.ceil(EXAM_PASS_RATIO * total) })}</Badge>
+            <h2 className="type-h1 text-ink mt-3">{verdict.title}</h2>
+            <p className="type-body text-muted mt-1 max-w-sm">{verdict.text}</p>
+          </div>
+          <div className="w-full pt-4 border-t border-line">
+            <StatStrip items={stats} />
+          </div>
+          {repeated && (
+            <Badge tone="success" icon={<Check className="w-3.5 h-3.5" strokeWidth={3} />}>
+              {t('practice.repeated')}
+            </Badge>
+          )}
+          {bestStreak >= 3 && (
+            <Badge tone="warning" icon={<Flame className="w-3.5 h-3.5 fill-current" />}>
+              {t('practice.bestStreak', { n: bestStreak })}
+            </Badge>
+          )}
+        </Card>
+      )}
 
-      <div className="flex flex-col gap-2.5">
-        {onMistakes && (
-          <Button block variant={onNextTest ? 'danger-soft' : 'primary'} icon={<Target className="w-5 h-5" />} onClick={onMistakes}>
-            {t('practice.redoMistakes', { n: wrong.length })}
-          </Button>
-        )}
-        {onNextTest && (
-          <Button block onClick={onNextTest} trailing={<ArrowRight className="w-5 h-5" />}>
-            {nextLabel}
-          </Button>
-        )}
-        <div className="flex gap-2.5">
-          <Button variant="secondary" className="flex-1" icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
-            {t('practice.redo')}
-          </Button>
-          <Button variant="secondary" className="flex-1" onClick={onClose}>
-            {t('common.close')}
-          </Button>
+      {lesson ? (
+        <LessonPartButtons t={t} lesson={lesson} onNext={onRetry} onMistakes={onMistakes} mistakes={wrong.length} onClose={onClose} />
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {onMistakes && (
+            <Button block variant={onNextTest ? 'danger-soft' : 'primary'} icon={<Target className="w-5 h-5" />} onClick={onMistakes}>
+              {t('practice.redoMistakes', { n: wrong.length })}
+            </Button>
+          )}
+          {onNextTest && (
+            <Button block onClick={onNextTest} trailing={<ArrowRight className="w-5 h-5" />}>
+              {nextLabel}
+            </Button>
+          )}
+          <div className="flex gap-2.5">
+            <Button variant="secondary" className="flex-1" icon={<RotateCcw className="w-4 h-4" />} onClick={onRetry}>
+              {t('practice.redo')}
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={onClose}>
+              {t('common.close')}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {topicRows.length > 1 && (
         <section>

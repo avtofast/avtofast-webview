@@ -3,7 +3,8 @@
 import React, { useSyncExternalStore } from 'react';
 import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { studyMinutes } from '@/lib/goal';
+import { DAILY, studyMinutes } from '@/lib/goal';
+import { lessonParts } from '@/lib/lesson';
 import { useTelegram } from '@/context/TelegramContext';
 import { categoryMeta, topicTitle } from '@/data/categories';
 import { useT, type Lang, type TFunction } from '@/i18n';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, type Tone } from '@/components/ui/Surface';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
+import { LessonBar } from '@/components/learning/LessonBar';
 import { MasteryMap } from '@/components/learning/MasteryMap';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
 
@@ -26,6 +28,11 @@ interface NextStep {
   request?: PracticeRequest;
   exam?: boolean;
   diagnostic?: boolean;
+  // A lesson longer than one part: its parts, and the time it takes in all.
+  parts?: ReturnType<typeof lessonParts>;
+  time?: string;
+  // The day's work is done: more is offered, not urged.
+  quiet?: boolean;
   icon: React.ComponentType<{ className?: string }>;
   color?: string;
 }
@@ -107,17 +114,36 @@ function learningStep(learning: LearningProfile | null, dashboard: Dashboard | n
   }
   const focus = learning.focus.map((f) => topicTitle(f.category, f.title, lang)).join(', ');
   const due = dashboard?.dueMistakeCount ?? 0;
-  // As long as the learner's own daily goal; up to three in ten are reviews.
-  const size = dashboard?.dailyGoal.target ?? 20;
-  return {
+  // As long as the learner's own daily goal, 20 questions at a time; up to
+  // three in ten are reviews.
+  const lesson = dashboard?.lesson ?? { answered: 0, target: 20, partSize: 20 };
+  const parts = lessonParts(lesson);
+  const long = parts.total > 1;
+  const step = {
     eyebrow: t('home.next.lessonEyebrow'),
-    tone: 'brand',
-    title: t('home.next.lessonTitle'),
-    description: t('home.next.lessonDesc', { reviews: due > 0 ? t('home.next.lessonReviews', { n: Math.min(due, Math.round(size * 0.3)) }) : '', focus }),
-    meta: [t('unit.q', { n: size }), t('unit.minApprox', { n: studyMinutes(size) })],
-    cta: t('home.next.lessonCta'),
-    request: { kind: 'lesson' },
+    meta: [t('unit.q', { n: parts.next }), t('unit.minApprox', { n: studyMinutes(parts.next) })],
+    request: { kind: 'lesson' } as const,
     icon: Sparkles,
+    parts: long ? parts : undefined,
+    time: !long ? undefined : lesson.target === DAILY[2].questions ? t('goal.daily.60') : t('unit.min', { n: studyMinutes(lesson.target) }),
+  };
+  if (parts.done) {
+    return {
+      ...step,
+      tone: 'success',
+      title: t('home.next.lessonDoneTitle'),
+      description: t('home.next.lessonDoneDesc'),
+      cta: t('home.next.lessonMore', { n: parts.next }),
+      quiet: true,
+    };
+  }
+  const about = t('home.next.lessonDesc', { reviews: due > 0 ? t('home.next.lessonReviews', { n: Math.min(due, Math.round(parts.next * 0.3)) }) : '', focus });
+  return {
+    ...step,
+    tone: 'brand',
+    title: lesson.answered > 0 ? t('lesson.left', { n: parts.left }) : t('home.next.lessonTitle'),
+    description: about.charAt(0).toUpperCase() + about.slice(1),
+    cta: long ? t(parts.started ? 'lesson.continue' : 'lesson.start', { n: parts.current }) : parts.started ? t('common.continue') : t('home.next.lessonCta'),
   };
 }
 
@@ -192,24 +218,46 @@ export function HomeScreen() {
             <>
               <div className="flex items-start justify-between gap-3">
                 <Badge tone={next.tone}>{next.eyebrow}</Badge>
-                <span className="hidden sm:block">
-                  <IconTile icon={next.icon} color={next.color ?? '#2563EB'} size={44} />
-                </span>
+                {next.time ? (
+                  <span className="type-caption leading-6 text-muted tnum">{next.time}</span>
+                ) : (
+                  <span className="hidden sm:block">
+                    <IconTile icon={next.icon} color={next.color ?? '#2563EB'} size={44} />
+                  </span>
+                )}
               </div>
-              <div className="sm:-mt-2">
+              <div className={next.time ? '' : 'sm:-mt-2'}>
                 <h2 className="type-h1 sm:type-display text-ink">{next.title}</h2>
                 <p className="type-body text-muted mt-1 sm:mt-2 max-w-md">{next.description}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-muted">
-                {next.meta.map((m, i) => (
-                  <span key={m} className="flex items-center gap-1.5">
-                    {i === next.meta.length - 1 && m.startsWith('~') ? <Clock className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
-                    {m}
-                  </span>
-                ))}
-              </div>
+              {next.parts ? (
+                <div className="flex flex-col gap-2">
+                  <LessonBar
+                    total={next.parts.total}
+                    finished={next.parts.finished}
+                    current={next.parts.current}
+                    label={t('lesson.barAria', { total: next.parts.total, done: next.parts.finished })}
+                  />
+                  {!next.parts.done && (
+                    <div className="flex justify-between gap-3 type-caption tnum">
+                      <span className="font-semibold text-ink">{t('lesson.partOf', { n: next.parts.current, total: next.parts.total })}</span>
+                      <span className="text-muted">{t('lesson.partMeta', { n: next.parts.next, min: studyMinutes(next.parts.next) })}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-muted">
+                  {next.meta.map((m, i) => (
+                    <span key={m} className="flex items-center gap-1.5">
+                      {i === next.meta.length - 1 && m.startsWith('~') ? <Clock className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              )}
               <Button
                 block
+                variant={next.quiet ? 'secondary' : 'primary'}
                 className="sm:w-auto sm:self-start sm:px-7 mt-auto"
                 icon={<Play className="w-[18px] h-[18px] fill-current" />}
                 onClick={() => (next.diagnostic ? openDiagnostic() : next.exam ? setActiveTab('exam') : next.request && startPractice(next.request))}
