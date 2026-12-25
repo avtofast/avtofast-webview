@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { CalendarCheck, Check, ChevronRight, CircleCheck, FileCheck, ListChecks, Target } from 'lucide-react';
 import type { Dashboard, LearningProfile, TopicSummary } from '@/types';
 import { Badge, Card, ProgressBar, Segmented, Skeleton, type Tone } from '@/components/ui/Surface';
 import { passVerdict, READY_AT } from '@/components/learning/MasteryMap';
 import { formatDayMonth, useT, type TFunction } from '@/i18n';
-import { DAILY, DAILY_KEY } from '@/lib/goal';
+import { DAILY, dailyFor, type DailyId } from '@/lib/goal';
 
 // How long the work still ahead takes, in minutes. A 20-question test is
 // about 30 seconds a question plus reading the explanations of the misses;
@@ -18,8 +18,6 @@ const MINUTES_PER_MOCK = 25;
 // Finishing the syllabus is not the finish line: sitting the exam format a
 // few times is what shows the learner is ready.
 const MOCKS_TO_BE_READY = 3;
-
-const DAILY_OPTIONS = DAILY.map((d) => Number(d.id));
 
 // The number at the very top of home: how likely a pass is today, and how far
 // that is from ready. The only readiness number on the screen.
@@ -64,35 +62,14 @@ interface ReadinessPlanProps {
   onTopics: () => void;
   onMistakes: () => void;
   onExam: () => void;
+  onDaily: (daily: DailyId) => void;
   className?: string;
 }
 
 // What moves that number: three things, each a tap away, and the day they are
 // done at the learner's pace.
-export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistakes, onExam, className = '' }: ReadinessPlanProps) {
+export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistakes, onExam, onDaily, className = '' }: ReadinessPlanProps) {
   const { t, rich, lang } = useT();
-  const [daily, setDaily] = useState<number>(30);
-
-  useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(DAILY_KEY));
-      // Read after mount: the server render has no storage.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (DAILY_OPTIONS.includes(saved)) setDaily(saved);
-    } catch {
-      // storage unavailable: keep the default
-    }
-  }, []);
-
-  const choose = (minutes: number) => {
-    setDaily(minutes);
-    try {
-      localStorage.setItem(DAILY_KEY, String(minutes));
-    } catch {
-      // ignore
-    }
-  };
-
   if (!dashboard || !topics) return <Skeleton className={`h-72 ${className}`} />;
 
   const pass = learning?.passProbability ?? null;
@@ -106,8 +83,9 @@ export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistake
   const mocksDone = Math.min(dashboard.completedMockExams, MOCKS_TO_BE_READY);
   const mocksLeft = MOCKS_TO_BE_READY - mocksDone;
 
+  const daily = dailyFor(dashboard.dailyGoal.target);
   const minutesLeft = testsLeft * MINUTES_PER_TEST + due * MINUTES_PER_MISTAKE + mocksLeft * MINUTES_PER_MOCK;
-  const daysLeft = Math.ceil(minutesLeft / daily);
+  const daysLeft = Math.ceil(minutesLeft / Number(daily));
   const readyOn = new Date();
   readyOn.setDate(readyOn.getDate() + daysLeft);
   const hoursLeft = Math.max(1, Math.round(minutesLeft / 60));
@@ -166,8 +144,8 @@ export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistake
           <Segmented
             label={t('goal.dailyAria')}
             className="w-full"
-            value={String(daily)}
-            onChange={(v) => choose(Number(v))}
+            value={daily}
+            onChange={onDaily}
             options={DAILY.map((d) => ({ id: d.id, label: t(`goal.daily.${d.id}`) }))}
           />
         </div>

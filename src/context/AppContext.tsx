@@ -5,7 +5,7 @@ import type { Dashboard, ExplainerAccess, LearningProfile, PracticeRequest, TabT
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
-import { flushPendingGoal } from '@/lib/goal';
+import { DAILY, flushPendingGoal, keepDaily, takeDeviceDaily, type DailyId } from '@/lib/goal';
 
 interface AppContextType {
   activeTab: TabType;
@@ -34,6 +34,9 @@ interface AppContextType {
   // while unknown, which locks nobody out.
   explainerAccess: ExplainerAccess | null;
   refreshAccess: () => void;
+  setExplainerAccess: (access: ExplainerAccess) => void;
+  // How much time a day: the day's goal, the lesson and the plan follow it.
+  setDailyTime: (daily: DailyId) => void;
   // The Premium sheet opens over any screen.
   premiumOpen: boolean;
   openPremium: () => void;
@@ -148,6 +151,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMessage(null), 3000);
+  }, []);
+
+  const goalSeq = useRef(0);
+  const setDailyTime = useCallback(
+    (daily: DailyId) => {
+      const { questions } = DAILY.find((d) => d.id === daily)!;
+      const seq = ++goalSeq.current;
+      // On the screen at once; the server's numbers follow.
+      setDashboard((d) => d && { ...d, dailyGoal: { ...d.dailyGoal, target: questions } });
+      keepDaily(daily);
+      api
+        .setDailyGoal(questions)
+        .catch((err) => {
+          console.warn('daily goal not saved', err);
+          if (seq === goalSeq.current) showToast(t('goal.notSaved'));
+        })
+        .then(() => (seq === goalSeq.current ? api.getDashboard() : undefined))
+        .then((d) => {
+          if (d && seq === goalSeq.current) setDashboard(d);
+        })
+        .catch((err) => console.warn('API: dashboard failed', err));
+    },
+    [showToast, t],
+  );
+
+  // The time used to be kept on the device only, so the server may have
+  // another one. What the learner chose here wins, once.
+  const loaded = dashboard !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const daily = takeDeviceDaily();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (daily) setDailyTime(daily);
+  }, [loaded, setDailyTime]);
+
   const completeLogin = useCallback(() => {
     setNeedsLogin(false);
     setSession(api.sessionKind());
@@ -200,12 +242,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     haptic('light');
   }, [haptic]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMessage(null), 3000);
-  }, []);
-
   const setActiveTab = useCallback(
     (tab: TabType) => {
       haptic('selection');
@@ -231,8 +267,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (request: PracticeRequest) => {
       haptic('medium');
       setPracticeRequest(request);
-      // Tests follow one another without passing home, and the trial can end
-      // between two of them.
+      // Tests follow one another without passing home, and a new day brings a
+      // free explanation.
       loadAccess();
     },
     [haptic, loadAccess],
@@ -311,6 +347,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         learning,
         explainerAccess,
         refreshAccess: loadAccess,
+        setExplainerAccess,
+        setDailyTime,
         premiumOpen,
         openPremium,
         closePremium,

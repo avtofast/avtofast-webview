@@ -103,8 +103,10 @@ export function ProfileScreen() {
               ? explainerAccess.premiumUntil
                 ? t('premium.rowActive', { date: shortDate(explainerAccess.premiumUntil) })
                 : t('premium.rowForever')
-              : explainerAccess?.state === 'trial'
-                ? t('premium.rowTrial', { date: shortDate(explainerAccess.trialEndsAt) })
+              : explainerAccess?.state === 'free'
+                ? explainerAccess.daily
+                  ? t('explainer.freeDaily')
+                  : t('explainer.freeLeft', { n: explainerAccess.freeLeft })
                 : t('premium.rowLocked')
           }
           chevron

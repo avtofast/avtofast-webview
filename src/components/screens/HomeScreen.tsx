@@ -3,6 +3,7 @@
 import React, { useSyncExternalStore } from 'react';
 import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { studyMinutes } from '@/lib/goal';
 import { useTelegram } from '@/context/TelegramContext';
 import { categoryMeta, topicTitle } from '@/data/categories';
 import { useT, type Lang, type TFunction } from '@/i18n';
@@ -106,12 +107,14 @@ function learningStep(learning: LearningProfile | null, dashboard: Dashboard | n
   }
   const focus = learning.focus.map((f) => topicTitle(f.category, f.title, lang)).join(', ');
   const due = dashboard?.dueMistakeCount ?? 0;
+  // As long as the learner's own daily goal; up to three in ten are reviews.
+  const size = dashboard?.dailyGoal.target ?? 20;
   return {
     eyebrow: t('home.next.lessonEyebrow'),
     tone: 'brand',
     title: t('home.next.lessonTitle'),
-    description: t('home.next.lessonDesc', { reviews: due > 0 ? t('home.next.lessonReviews', { n: Math.min(due, 6) }) : '', focus }),
-    meta: [t('unit.q', { n: 20 }), t('unit.minApprox', { n: 15 })],
+    description: t('home.next.lessonDesc', { reviews: due > 0 ? t('home.next.lessonReviews', { n: Math.min(due, Math.round(size * 0.3)) }) : '', focus }),
+    meta: [t('unit.q', { n: size }), t('unit.minApprox', { n: studyMinutes(size) })],
     cta: t('home.next.lessonCta'),
     request: { kind: 'lesson' },
     icon: Sparkles,
@@ -132,7 +135,7 @@ const never = () => () => {};
 const useLocalHour = () => useSyncExternalStore(never, () => new Date().getHours(), () => null);
 
 export function HomeScreen() {
-  const { setActiveTab, openStudy, startPractice, startSignDrill, openDiagnostic, learning, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
+  const { setActiveTab, openStudy, startPractice, startSignDrill, openDiagnostic, setDailyTime, learning, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
   const { user } = useTelegram();
   const { t, lang } = useT();
   const signStats = useSignDrillStats();
@@ -233,6 +236,7 @@ export function HomeScreen() {
           onTopics={() => openStudy('topics')}
           onMistakes={reviewMistakes}
           onExam={() => setActiveTab('exam')}
+          onDaily={setDailyTime}
         />
       </div>
 

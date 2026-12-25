@@ -2,6 +2,7 @@ import type {
   Dashboard,
   DiagnosticSummary,
   ExplainerAccess,
+  OpenedExplainer,
   LearningProfile,
   ExamRules,
   MockExamResult,
@@ -396,11 +397,20 @@ class ApiService {
     return res.items ?? [];
   }
 
-  // Undefined from a server that does not know about the trial yet.
   async getExplainerAccess(): Promise<ExplainerAccess | undefined> {
     const res = await this.request<{ explainers?: ExplainerAccess; expiresAt?: string | null }>('/entitlements');
     if (res.explainers?.state !== 'premium') return res.explainers;
     return { ...res.explainers, premiumUntil: res.expiresAt ?? undefined };
+  }
+
+  // Opens a question's audio and video for good, taking one off the free
+  // questions unless there is Premium. 403 when none is left.
+  async openExplainer(questionId: string): Promise<OpenedExplainer & { access: ExplainerAccess }> {
+    return this.request(`/explainers/${encodeURIComponent(questionId)}/open`, { method: 'POST', body: { locale: this.locale } });
+  }
+
+  async setDailyGoal(questions: number): Promise<void> {
+    await this.request('/me/daily-goal', { method: 'PUT', body: { questions }, idempotent: true });
   }
 
   async getPlans(): Promise<PlanOffer> {
@@ -423,7 +433,9 @@ class ApiService {
       body.mode = 'ticket';
       body.ticketNumber = request.ticketNumber;
     } else if (request.kind === 'lesson') {
+      // As long as the learner's daily goal, which the server keeps.
       body.mode = 'lesson';
+      delete body.questionCount;
     } else if (request.kind === 'traps') {
       body.mode = 'traps';
     } else if (request.kind === 'mistakes') {

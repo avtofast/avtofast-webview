@@ -278,10 +278,20 @@ export interface LearningProfile {
 
 // Whether this learner can open the audio and video explanations.
 export interface ExplainerAccess {
-  state: 'premium' | 'trial' | 'locked';
-  trialEndsAt: string;
+  // free: some questions can still be opened without Premium.
+  state: 'premium' | 'free' | 'locked';
+  // How many more questions can be opened now.
+  freeLeft: number;
+  // The first ones are used up: from here it is one a day.
+  daily: boolean;
   // When Premium ends; absent without it.
   premiumUntil?: string;
+}
+
+// The addresses of one question's explanations, as the server gives them.
+export interface OpenedExplainer {
+  audioUrl?: string;
+  videoUrl?: string;
 }
 
 // What is on sale. Without payUrl nothing is yet; with it, the bot sells the

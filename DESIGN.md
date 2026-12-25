@@ -132,8 +132,10 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   headphones left, play right, each only on questions that have a recording or a film. They work
   before the answer as well as after it. Playing: solid blue, pause with a progress ring, or
   a picture icon that brings the picture back. A right answer does not move on while one
-  plays, and a tap after a right answer cancels the move. Free for the learner's first 3
-  days, then a small lock, and a tap opens `PremiumSheet`. The question bank's own clips are
+  plays, and a tap after a right answer cancels the move. A film that has ended gives its
+  place back to the picture. Free for the first 10 questions opened, then for one a day (the
+  server counts; audio and video of a question are one, and it stays open); a short toast
+  says how many are left. With none left: a small lock, and a tap opens `PremiumSheet`. The question bank's own clips are
   never shown: they carry another product's watermark. Nothing speaks before a tap, and only
   one voice at a time (`useSpokenAudio`, shared with the row in "Nega?"). The official text
   in "Nega?" is never locked.

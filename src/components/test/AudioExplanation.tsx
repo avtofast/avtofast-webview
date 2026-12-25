@@ -69,13 +69,13 @@ export function useSpokenAudio(url: string | undefined, onFailed: () => void): {
   };
 }
 
-export function AudioExplanation({ player }: { player: SpokenPlayer }) {
+export function AudioExplanation({ player, onToggle }: { player: SpokenPlayer; onToggle: () => void }) {
   const { t } = useT();
-  const { playing, at, length, progress, toggle } = player;
+  const { playing, at, length, progress } = player;
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={onToggle}
       className="flex items-center gap-3 w-full p-3 rounded-card bg-surface shadow-card text-left cursor-pointer focus-ring"
     >
       <span className="w-11 h-11 rounded-full bg-brand-tint text-brand-text flex items-center justify-center shrink-0">
@@ -94,7 +94,7 @@ export function AudioExplanation({ player }: { player: SpokenPlayer }) {
   );
 }
 
-// The same row once the trial is over: it leads to the subscription.
+// The same row with nothing free left: it leads to the subscription.
 export function LockedAudio({ onClick }: { onClick: () => void }) {
   const { t } = useT();
   return (

@@ -72,9 +72,11 @@ export function PremiumSheet() {
       ? explainerAccess.premiumUntil
         ? t('premium.leadActive', { date: shortDate(explainerAccess.premiumUntil) })
         : t('premium.leadForever')
-      : explainerAccess?.state === 'trial'
-        ? t('premium.leadTrial', { date: shortDate(explainerAccess.trialEndsAt) })
-        : t('premium.lead');
+      : explainerAccess?.state === 'locked'
+        ? t('premium.leadUsed')
+        : explainerAccess?.state === 'free' && !explainerAccess.daily
+          ? t('premium.leadFree', { n: explainerAccess.freeLeft })
+          : t('premium.leadDaily');
 
   return (
     <BottomSheet

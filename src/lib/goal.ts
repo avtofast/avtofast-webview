@@ -2,7 +2,8 @@ import { api } from '@/services/api';
 
 // The learner's goal: when the exam is and how much time a day. Asked once —
 // in the browser onboarding before sign-in, or by the placement test — and
-// kept on the device, so the placement test does not ask again.
+// kept on the device, so the placement test does not ask again. The time a day
+// lives on the server as questions (dashboard.dailyGoal.target).
 
 // When the exam is, as days from today.
 export const EXAM_WHEN = [
@@ -25,9 +26,17 @@ export type DailyId = (typeof DAILY)[number]['id'];
 export const DEFAULT_WHEN: ExamWhenId = '21';
 export const DEFAULT_DAILY: DailyId = '15';
 
-// Minutes a day, as the readiness plan reads it.
-export const DAILY_KEY = 'avtofast_daily_minutes';
+// Where the readiness plan once kept the time a day, on the device only.
+const OLD_DAILY_KEY = 'avtofast_daily_minutes';
 const GOAL_KEY = 'avtofast_goal';
+
+// About how many minutes that many questions take.
+export const studyMinutes = (questions: number) => Math.max(1, Math.round(questions * 0.75));
+
+// The offered time closest to a goal in questions.
+export function dailyFor(questions: number): DailyId {
+  return DAILY.reduce((best, d) => (Math.abs(d.questions - questions) < Math.abs(best.questions - questions) ? d : best)).id;
+}
 
 export interface Goal {
   when: ExamWhenId;
@@ -64,16 +73,29 @@ export function writeGoal(goal: Goal) {
   }
 }
 
-// Sends the goal to the server and keeps the daily minutes for the readiness
-// plan. Resolves once saved; a failure leaves the goal pending for next time.
+// The choice left on the device by an earlier version, given once.
+export function takeDeviceDaily(): DailyId | null {
+  try {
+    const old = localStorage.getItem(OLD_DAILY_KEY);
+    localStorage.removeItem(OLD_DAILY_KEY);
+    return DAILY.find((d) => d.id === old)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Another time a day, chosen after the goal was: a goal still waiting to be
+// saved must not bring the old one back.
+export function keepDaily(daily: DailyId) {
+  const goal = readGoal();
+  if (goal) writeGoal({ ...goal, daily });
+}
+
+// Sends the goal to the server. Resolves once saved; a failure leaves the goal
+// pending for next time.
 export async function saveGoal(goal: Pick<Goal, 'when' | 'daily'>): Promise<void> {
   const exam = EXAM_WHEN.find((w) => w.id === goal.when)!;
   const daily = DAILY.find((d) => d.id === goal.daily)!;
-  try {
-    localStorage.setItem(DAILY_KEY, daily.id);
-  } catch {
-    // storage unavailable: the plan uses its default
-  }
   writeGoal({ ...goal, saved: false });
   await api.saveOnboarding(isoDate(exam.days), daily.questions);
   writeGoal({ ...goal, saved: true });

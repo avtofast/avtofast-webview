@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, Flame, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import { categoryMeta } from '@/data/categories';
-import { explainerFor } from '@/lib/explainers';
+import { explainerFor, questionKey } from '@/lib/explainers';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -19,7 +20,7 @@ import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
 import { useSpokenAudio } from '@/components/test/AudioExplanation';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
-import type { PracticeRequest, PracticeSession, Question } from '@/types';
+import type { OpenedExplainer, PracticeRequest, PracticeSession, Question } from '@/types';
 import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
 import { useT, type Lang, type TFunction } from '@/i18n';
 
@@ -77,7 +78,7 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang): { tit
 }
 
 export function PracticeScreen() {
-  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, premiumOpen, openPremium: showPremium, showToast } = useApp();
+  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, setExplainerAccess, refreshAccess, premiumOpen, openPremium: showPremium, showToast } = useApp();
   const { haptic } = useTelegram();
   const { t, rich, lang } = useT();
 
@@ -92,6 +93,12 @@ export function PracticeScreen() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainerOpen, setExplainerOpen] = useState(false);
+  // Explanations opened here, by language and question: a question that comes
+  // back, in this test or the next, is still open.
+  const [opened, setOpened] = useState<Record<string, OpenedExplainer>>({});
+  // Which button is waiting for the server to open one.
+  const [opening, setOpening] = useState<'audio' | 'video' | null>(null);
+  const openingRef = useRef(false);
 
   const shownAt = useRef(0);
   const completed = useRef(false);
@@ -164,10 +171,9 @@ export function PracticeScreen() {
 
   const answer = question ? answers[question.id] : undefined;
   // Open before the answer too: hearing the rule first is a way to learn it.
-  const explainer = explainerFor(question, lang);
-  // The server's word on this question counts too: a trial can end mid-session.
-  const locked = explainerAccess?.state === 'locked' || Boolean(explainer?.locked);
-  const { player, element: audioElement } = useSpokenAudio(finished || locked ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
+  const explainer = explainerFor(question, question && opened[`${lang}:${questionKey(question)}`]);
+  const locked = !explainer?.open && explainerAccess?.state === 'locked';
+  const { player, element: audioElement } = useSpokenAudio(finished ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
   const answeredCount = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = answeredCount - correctCount;
@@ -192,19 +198,63 @@ export function PracticeScreen() {
     player.pause();
     showPremium();
   };
-  const onAudio = () => {
-    if (locked) return openPremium();
+  const shownId = useRef(questionId);
+  useEffect(() => {
+    shownId.current = questionId;
+  }, [questionId]);
+
+  // The addresses come from the server the first time, which counts the
+  // question against the free ones. True when it is open and still on screen.
+  const unlock = async (kind: 'audio' | 'video'): Promise<boolean> => {
+    if (!question || !explainer || openingRef.current) return false;
+    if (explainer.open) return true;
+    if (locked) {
+      openPremium();
+      return false;
+    }
+    const key = questionKey(question);
+    openingRef.current = true;
+    setOpening(kind);
+    try {
+      const { access, ...urls } = await api.openExplainer(key);
+      // At once, not batched: the player has to be on the page while the tap
+      // still counts as a tap, or the phone will not let it speak.
+      flushSync(() => {
+        setOpened((all) => ({ ...all, [`${lang}:${key}`]: urls }));
+        setExplainerAccess(access);
+      });
+      if (access.state !== 'premium') showToast(access.freeLeft > 0 ? t('explainer.left', { n: access.freeLeft }) : t('explainer.leftNone'));
+      return shownId.current === question.id;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        refreshAccess();
+        openPremium();
+      } else {
+        console.warn('explainer: not opened', err);
+        showToast(t('explainer.openFailed'));
+      }
+      return false;
+    } finally {
+      openingRef.current = false;
+      setOpening(null);
+    }
+  };
+  const onAudio = async () => {
     // After a right answer the next question is already on its way; asking
     // for the explanation is asking to stay.
     cancelAutoNext();
+    if (!(await unlock('audio'))) return;
     setExplainerOpen(false);
     player.toggle();
   };
-  const onVideo = () => {
-    if (locked) return openPremium();
+  const onVideo = async () => {
+    cancelAutoNext();
+    if (!(await unlock('video'))) return;
     setExplainOpen(false);
     openExplainer(!explainerOpen);
   };
+  const freeNote =
+    explainer?.open || explainerAccess?.state !== 'free' ? undefined : explainerAccess.daily ? t('explainer.freeDaily') : t('explainer.freeLeft', { n: explainerAccess.freeLeft });
 
   const markCompleted = useCallback(() => {
     if (!session?.id || repeat || completed.current || answeredCount === 0) return;
@@ -343,7 +393,7 @@ export function PracticeScreen() {
       // loading; one that ended, failed or was paused is not.
       const video = explainerOpen ? scrollRef.current?.querySelector('video') : null;
       const watching = video && !video.ended && !video.error && !(video.paused && video.currentTime > 0);
-      if (local.isCorrect && !reviewing && !player.playing && !watching) {
+      if (local.isCorrect && !reviewing && !player.playing && !watching && !openingRef.current) {
         const answered = new Set([...Object.keys(answers), question.id]);
         const order = [...questions.keys()].slice(current + 1).concat([...questions.keys()].slice(0, current));
         const next = order.find((i) => !answered.has(questions[i].id));
@@ -532,8 +582,9 @@ export function PracticeScreen() {
                   question.imageUrl || explainer?.videoUrl ? (
                     <QuestionMediaViewer
                       imageUrl={question.imageUrl}
-                      explainerUrl={locked ? undefined : explainer?.videoUrl}
+                      explainerUrl={explainer?.videoUrl}
                       explainerOpen={explainerOpen}
+                      onExplainerEnd={() => setExplainerOpen(false)}
                     />
                   ) : null
                 }
@@ -571,8 +622,9 @@ export function PracticeScreen() {
                       explainer?.hasAudio
                         ? {
                             player,
-                            onLocked: locked ? openPremium : undefined,
-                            onTrial: explainerAccess?.state === 'trial',
+                            onToggle: onAudio,
+                            locked,
+                            note: freeNote,
                           }
                         : undefined
                     }
@@ -598,7 +650,7 @@ export function PracticeScreen() {
               </IconButton>
             </span>
             {/* Audio and video at the two ends, where the question has them. */}
-            {explainer?.hasAudio && <AudioButton locked={locked} player={player} onClick={onAudio} />}
+            {explainer?.hasAudio && <AudioButton locked={locked} busy={opening === 'audio'} player={player} onClick={onAudio} />}
             <KeyHints />
             {why && <WhyButton look={!ends ? 'wide' : explainer ? 'tight' : undefined} onClick={() => openWhy(true)} />}
             {/* No "next" button: a swipe moves on. A right answer moves on by
@@ -625,7 +677,7 @@ export function PracticeScreen() {
               !why && <SwipeHint />
             )}
             <span className="contents md:flex md:items-center md:gap-3 md:ml-auto">
-              {explainer?.hasVideo && <VideoButton locked={locked} open={explainerOpen} onClick={onVideo} />}
+              {explainer?.hasVideo && <VideoButton locked={locked} busy={opening === 'video'} open={explainerOpen} onClick={onVideo} />}
               {!ends && (
                 <span className="hidden md:contents">
                   <IconButton label={t('common.nextQuestion')} tone="filled" size="lg" onClick={goNext}>

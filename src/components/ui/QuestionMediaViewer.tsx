@@ -13,12 +13,15 @@ interface QuestionMediaViewerProps {
   // bottom bar's video button opens and closes it.
   explainerUrl?: string;
   explainerOpen?: boolean;
+  // The film has played to its end and there is a picture to go back to.
+  onExplainerEnd?: () => void;
 }
 
 export function QuestionMediaViewer({
   imageUrl,
   explainerUrl,
   explainerOpen = false,
+  onExplainerEnd,
 }: QuestionMediaViewerProps) {
   const image = resolveMediaUrl(imageUrl);
   const { t } = useT();
@@ -43,6 +46,9 @@ export function QuestionMediaViewer({
           autoPlay
           poster={image}
           preload="auto"
+          onEnded={() => {
+            if (image && !imageFailed) onExplainerEnd?.();
+          }}
           className="w-full h-[var(--media-h,auto)] md:h-auto md:aspect-video rounded-card bg-black object-contain"
         />
       ) : image && !imageFailed ? (

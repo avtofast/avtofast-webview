@@ -9,9 +9,11 @@ import { useT } from '@/i18n';
 
 export interface SpokenExplanation {
   player: SpokenPlayer;
-  // Set once the trial is over: opens the subscription instead of playing.
-  onLocked?: () => void;
-  onTrial: boolean;
+  // Plays or pauses; where the recording is locked, opens the subscription.
+  onToggle: () => void;
+  locked: boolean;
+  // What is left of the free questions, before this one is opened.
+  note?: string;
 }
 
 interface AnswerFeedbackProps {
@@ -195,12 +197,12 @@ export function ExplanationBody({
           <span className="text-[15px] font-medium text-ink leading-snug pt-0.5">{correctText}</span>
         </div>
       )}
-      {audio?.onLocked ? (
-        <LockedAudio onClick={audio.onLocked} />
+      {audio?.locked ? (
+        <LockedAudio onClick={audio.onToggle} />
       ) : audio ? (
         <div className="flex flex-col gap-1.5">
-          <AudioExplanation player={audio.player} />
-          {audio.onTrial && <p className="px-1 type-caption text-muted">{t('explainer.trial')}</p>}
+          <AudioExplanation player={audio.player} onToggle={audio.onToggle} />
+          {audio.note && <p className="px-1 type-caption text-muted">{audio.note}</p>}
         </div>
       ) : null}
       <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">

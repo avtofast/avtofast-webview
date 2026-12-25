@@ -1,31 +1,28 @@
-import type { Lang } from '@/i18n';
 import { resolveMediaUrl } from '@/services/api';
-import type { Question } from '@/types';
-
-// The first animations ship with the app. Newer films, like the recordings,
-// come with the question.
-const ANIMATED = new Set(['pd_2135', 'pd_2198', 'pd_1297']);
+import type { OpenedExplainer, Question } from '@/types';
 
 export interface Explainer {
   // What the question has. A film can come out before the recording does, and
   // most recordings have no film.
   hasVideo: boolean;
   hasAudio: boolean;
-  // The server's word that this learner needs Premium; no addresses then.
-  locked: boolean;
+  // Opened by this learner, so the addresses are here. Until then the server
+  // only says what there is.
+  open: boolean;
   videoUrl?: string;
   audioUrl?: string;
 }
 
-export function explainerFor(question: Question | undefined, lang: Lang): Explainer | undefined {
-  // A missed question comes back as "<id>#again", then "<id>#again+".
-  const id = question?.id.split('#')[0];
-  if (!question || !id) return undefined;
-  const locked = Boolean(question.audioLocked || question.explainerVideoLocked);
-  const shipped = ANIMATED.has(id) && !locked ? `/explainers/${id}-${lang}` : undefined;
-  const videoUrl = question.explainerVideoUrl ? resolveMediaUrl(question.explainerVideoUrl) : shipped && `${shipped}.mp4`;
-  const audioUrl = question.audioUrl ? resolveMediaUrl(question.audioUrl) : shipped && `${shipped}.m4a`;
-  const hasVideo = Boolean(videoUrl || question.explainerVideoLocked || ANIMATED.has(id));
+// The question's own id. A missed one comes back as "<id>#again", then
+// "<id>#again+".
+export const questionKey = (question: Question) => question.id.split('#')[0];
+
+// opened: what the server gave when the learner opened it in this session.
+export function explainerFor(question: Question | undefined, opened?: OpenedExplainer): Explainer | undefined {
+  if (!question) return undefined;
+  const videoUrl = resolveMediaUrl(opened?.videoUrl ?? question.explainerVideoUrl);
+  const audioUrl = resolveMediaUrl(opened?.audioUrl ?? question.audioUrl);
+  const hasVideo = Boolean(videoUrl || question.explainerVideoLocked);
   const hasAudio = Boolean(audioUrl || question.audioLocked);
-  return hasVideo || hasAudio ? { hasVideo, hasAudio, locked, videoUrl, audioUrl } : undefined;
+  return hasVideo || hasAudio ? { hasVideo, hasAudio, open: Boolean(videoUrl || audioUrl), videoUrl, audioUrl } : undefined;
 }
