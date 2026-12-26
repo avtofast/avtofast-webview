@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Home, BookOpen, Bot, FileCheck, User } from 'lucide-react';
+import { Home, BookOpen, ChartColumn, FileCheck, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { TabType } from '@/types';
 import { useT, type MessageKey } from '@/i18n';
@@ -9,7 +9,7 @@ import { useT, type MessageKey } from '@/i18n';
 export const NAV_ITEMS: { id: TabType; label: MessageKey; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { id: 'home', label: 'nav.home', icon: Home },
   { id: 'topics', label: 'nav.study', icon: BookOpen },
-  { id: 'ai', label: 'nav.ai', icon: Bot },
+  { id: 'stats', label: 'nav.stats', icon: ChartColumn },
   { id: 'exam', label: 'nav.exam', icon: FileCheck },
   { id: 'profile', label: 'nav.profile', icon: User },
 ];
@@ -43,7 +43,6 @@ export function BottomNavigation() {
                 }`}
               >
                 <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.3 : 1.8} />
-                {item.id === 'ai' && <span className="absolute top-0.5 right-3 w-1.5 h-1.5 rounded-full bg-warning" aria-hidden />}
               </span>
               <span
                 className={`max-w-full px-0.5 truncate text-[11px] leading-4 tracking-[-0.1px] ${active ? 'font-semibold' : 'font-medium'}`}

@@ -1,10 +1,12 @@
 import type {
+  Coverage,
   Dashboard,
   DiagnosticSummary,
   ExplainerAccess,
   OpenedExplainer,
   LearningProfile,
   LessonStatus,
+  ExamRecord,
   ExamRules,
   MockExamResult,
   MockExamSession,
@@ -451,6 +453,11 @@ class ApiService {
       await this.answersSaved();
     } else if (request.kind === 'traps') {
       body.mode = 'traps';
+    } else if (request.kind === 'state') {
+      // What was just answered has changed its state.
+      body.mode = request.state;
+      if (request.category) body.category = request.category;
+      await this.answersSaved();
     } else if (request.kind === 'mistakes') {
       body.mode = 'mistake_review';
       if (request.category) body.category = request.category;
@@ -464,8 +471,8 @@ class ApiService {
       body,
       idempotent: true,
     }).catch((err) => {
-      // No trap questions left for now is an empty set, not a failure.
-      if (request.kind === 'traps' && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
+      // None left for now is an empty set, not a failure.
+      if ((request.kind === 'traps' || request.kind === 'state') && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
       throw err;
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };
@@ -489,6 +496,23 @@ class ApiService {
 
   async getLearning(): Promise<LearningProfile> {
     return this.request<LearningProfile>(`/me/learning?packId=${PACK_ID}`);
+  }
+
+  async getCoverage(): Promise<Coverage> {
+    await this.answersSaved();
+    return this.request<Coverage>(`/me/coverage?packId=${PACK_ID}`);
+  }
+
+  // Finished mock exams, latest first.
+  async getExams(): Promise<ExamRecord[]> {
+    const res = await this.request<{
+      items: (Omit<ExamRecord, 'minutes'> & { status: string; completedAt?: string })[] | null;
+    }>('/mock-exams?limit=100');
+    return (res.items ?? []).flatMap(({ status, completedAt, id, startedAt, questionCount, correctCount, passed }) =>
+      status === 'completed' && completedAt
+        ? [{ id, startedAt, questionCount, correctCount, passed, minutes: Math.max(1, Math.round((Date.parse(completedAt) - Date.parse(startedAt)) / 60000)) }]
+        : [],
+    );
   }
 
   // The learner's goal: when the exam is and how much to do a day.

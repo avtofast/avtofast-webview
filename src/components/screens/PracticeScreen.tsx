@@ -79,6 +79,9 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang, lesson
   if (request.kind === 'traps') {
     return { title: t('traps.title'), subtitle: t('traps.session') };
   }
+  if (request.kind === 'state') {
+    return { title: t(`stats.session.${request.state}`), subtitle: topicOrAll(request.category) };
+  }
   if (request.kind === 'mistakes') {
     return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
   }

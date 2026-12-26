@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Dashboard, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
+import type { Coverage, Dashboard, ExamRecord, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
@@ -31,6 +31,11 @@ interface AppContextType {
   // What the learner knows (GET /me/learning); null until loaded. A missing
   // diagnostic means the placement test has not been taken yet.
   learning: LearningProfile | null;
+  // For the statistics tab, which asks for them when it opens; null until then.
+  coverage: Coverage | null;
+  exams: ExamRecord[] | null;
+  statsFailed: boolean;
+  loadStats: () => void;
   // Whether the audio and video explanations are open to this learner. Null
   // while unknown, which locks nobody out.
   explainerAccess: ExplainerAccess | null;
@@ -90,6 +95,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [signDrill, setSignDrill] = useState<{ group?: string } | null>(null);
   const [learning, setLearning] = useState<LearningProfile | null>(null);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [exams, setExams] = useState<ExamRecord[] | null>(null);
+  const [statsFailed, setStatsFailed] = useState(false);
   const [explainerAccess, setExplainerAccess] = useState<ExplainerAccess | null>(null);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
@@ -102,6 +110,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .getExplainerAccess()
       .then((a) => setExplainerAccess(a ?? null))
       .catch((err) => console.warn('API: access failed', err));
+  }, []);
+
+  const statsSeq = useRef(0);
+  const loadStats = useCallback(() => {
+    const seq = ++statsSeq.current;
+    Promise.all([api.getCoverage(), api.getExams()])
+      .then(([c, e]) => {
+        if (seq !== statsSeq.current) return;
+        setCoverage(c);
+        setExams(e);
+        setStatsFailed(false);
+      })
+      .catch((err) => {
+        if (seq !== statsSeq.current) return;
+        console.warn('API: statistics failed', err);
+        setStatsFailed(true);
+      });
+  }, []);
+  // Another learner may be next; an answer still on its way is not theirs.
+  const clearStats = useCallback(() => {
+    statsSeq.current++;
+    setCoverage(null);
+    setExams(null);
+    setStatsFailed(false);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -197,12 +229,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setDashboard(null);
     setLearning(null);
     setExplainerAccess(null);
+    clearStats();
     refresh();
     // What the learner chose before signing in — the goal and the language —
     // goes to their account now that there is one.
     flushPendingGoal();
     api.saveLanguage(api.language()).catch((err) => console.warn('language not saved', err));
-  }, [refresh]);
+  }, [refresh, clearStats]);
 
   const changeLanguage = useCallback(
     (next: Lang) => {
@@ -223,11 +256,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTickets(null);
     setLearning(null);
     setExplainerAccess(null);
+    clearStats();
     setPracticeRequest(null);
     setDiagnosticOpen(false);
     setSession(null);
     setNeedsLogin(true);
-  }, []);
+  }, [clearStats]);
 
   const toggleDarkMode = useCallback(() => {
     setIsDarkMode((prev) => {
@@ -348,6 +382,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startPractice,
         closePractice,
         learning,
+        coverage,
+        exams,
+        statsFailed,
+        loadStats,
         explainerAccess,
         refreshAccess: loadAccess,
         setExplainerAccess,

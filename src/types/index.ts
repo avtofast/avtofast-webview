@@ -1,4 +1,4 @@
-export type TabType = 'home' | 'topics' | 'ai' | 'exam' | 'profile';
+export type TabType = 'home' | 'topics' | 'stats' | 'ai' | 'exam' | 'profile';
 
 export interface TrafficSign {
   id: string;
@@ -116,6 +116,30 @@ export interface Dashboard {
   nextRecommendedAction: string;
 }
 
+// Where the learner stands on a question: the last two answers right, only the
+// last one, the last one wrong, or never answered.
+export type QuestionState = 'strong' | 'once' | 'wrong' | 'new';
+
+// The states with something left to do in them.
+export type UnfinishedState = Exclude<QuestionState, 'strong'>;
+
+export type CoverageCounts = Record<QuestionState, number> & { total: number };
+
+export type TopicCoverage = CoverageCounts & { category: string };
+
+// How much of the question bank is worked through (GET /me/coverage).
+export type Coverage = CoverageCounts & { topics: TopicCoverage[] };
+
+// A finished mock exam.
+export interface ExamRecord {
+  id: string;
+  startedAt: string;
+  minutes: number;
+  questionCount: number;
+  correctCount: number;
+  passed: boolean;
+}
+
 // What the practice screen is asked to run. A numbered topic test is a fixed
 // slice of the bank; mistakes and random are drawn by the server per attempt;
 // retry re-runs questions the learner just got wrong, straight away — the
@@ -131,6 +155,9 @@ export type PracticeRequest =
   | { kind: 'lesson' }
   // "Qopqonli savollar": what learners most often get wrong at the first try.
   | { kind: 'traps' }
+  // The learner's own questions by where they stand on each: never met, wrong
+  // the last time, or right only once.
+  | { kind: 'state'; state: UnfinishedState; category?: string }
   | { kind: 'retry'; questions: Question[] };
 
 export interface PracticeSession {

@@ -10,6 +10,7 @@ import { EXAM_PASS_RATIO, examPassRule } from '@/lib/exam';
 import { useT } from '@/i18n';
 
 // A ticket is "known" at the exam's own pass bar.
+export const ticketPassed = (k: Ticket) => k.bestCorrect !== undefined && k.bestCorrect / k.questionCount >= EXAM_PASS_RATIO;
 
 // The numbered exam tickets, as learners know them from Prepdrive and the
 // exam centres. Each card shows the best score so far, coloured against the
@@ -32,12 +33,11 @@ export function TicketsView() {
     return <p className="type-body text-muted">{t('tickets.empty')}</p>;
   }
 
-  const passed = tickets.filter((k) => k.bestCorrect !== undefined && k.bestCorrect / k.questionCount >= EXAM_PASS_RATIO).length;
+  const passed = tickets.filter(ticketPassed).length;
   const attempted = tickets.filter((k) => k.attempts > 0).length;
   // Where to carry on: the first ticket never tried, else the first not yet
   // passed.
-  const next =
-    tickets.find((k) => k.attempts === 0) ?? tickets.find((k) => k.bestCorrect === undefined || k.bestCorrect / k.questionCount < EXAM_PASS_RATIO);
+  const next = tickets.find((k) => k.attempts === 0) ?? tickets.find((k) => !ticketPassed(k));
 
   return (
     <div className="flex flex-col gap-5">
@@ -83,13 +83,17 @@ function Legend({ className, label }: { className: string; label: string }) {
   );
 }
 
-function TicketCell({ ticket, isNext, onStart }: { ticket: Ticket; isNext: boolean; onStart: () => void }) {
+// On the canvas a ticket not tried yet is a small card; flat, on a card, it is
+// a neutral fill.
+export function TicketCell({ ticket, isNext, flat, onStart }: { ticket: Ticket; isNext?: boolean; flat?: boolean; onStart: () => void }) {
   const { t } = useT();
   const done = ticket.bestCorrect !== undefined;
   const ratio = done ? ticket.bestCorrect! / ticket.questionCount : 0;
-  const mastered = done && ratio >= EXAM_PASS_RATIO;
+  const mastered = ticketPassed(ticket);
   const style = !done
-    ? 'bg-surface text-ink shadow-card'
+    ? flat
+      ? 'bg-surface-2 text-ink'
+      : 'bg-surface text-ink shadow-card'
     : mastered
       ? 'bg-success-tint text-success-text'
       : ratio >= 0.6

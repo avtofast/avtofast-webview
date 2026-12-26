@@ -50,7 +50,6 @@ export function Header() {
                 >
                   <Icon className={`w-4 h-4 ${active ? 'text-brand-text' : ''}`} strokeWidth={active ? 2.3 : 2} />
                   {t(item.label)}
-                  {item.id === 'ai' && <span className="w-1.5 h-1.5 rounded-full bg-warning" aria-label={t('header.soonAria')} />}
                 </button>
               );
             })}
