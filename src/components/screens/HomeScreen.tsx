@@ -15,8 +15,7 @@ import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHead
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
 import { LessonBar } from '@/components/learning/LessonBar';
-import { SnowCap } from '@/components/winter/SnowCap';
-import { Snowman } from '@/components/winter/Snowman';
+import { SnowPlay } from '@/components/winter/SnowPlay';
 import { MasteryMap } from '@/components/learning/MasteryMap';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
 
@@ -190,8 +189,6 @@ export function HomeScreen() {
           <p className="type-caption text-muted">{hour === null ? '\u00a0' : greeting(t, hour)}</p>
           <h1 className="type-title sm:type-display text-ink truncate">{user?.first_name ? t('home.hello', { name: user.first_name }) : t('home.helloAnon')}</h1>
         </div>
-        {/* Stands on the card below, so only once there is one */}
-        {dashboard && <Snowman />}
         <button
           type="button"
           onClick={() => showToast(goal ? t('home.goalToast', { n: goal.target, done: goal.completed }) : t('home.goalLoading'))}
@@ -212,13 +209,14 @@ export function HomeScreen() {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+      <div className="relative grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+        {/* Lies on the two cards below, so only once both are there */}
+        <SnowPlay ready={!!dashboard && !!next} />
         {/* The one number, first */}
         <ReadinessSummary className="lg:col-span-2" dashboard={dashboard} learning={learning} />
 
         {/* Next step — the one thing to do now */}
-        <Card float className="relative lg:col-span-3 flex flex-col gap-3 sm:gap-5 !p-5 sm:!p-6">
-          {next && <SnowCap shape={1} />}
+        <Card float data-snow-ledge className="lg:col-span-3 flex flex-col gap-3 sm:gap-5 !p-5 sm:!p-6">
           {next ? (
             <>
               <div className="flex items-start justify-between gap-3">

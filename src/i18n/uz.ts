@@ -140,9 +140,10 @@ export const uz = {
   'home.qa.mistakes': 'Xatolarim',
   'home.qa.none': "Hozircha yo'q",
   'home.qa.noMistakesToast': "Takrorlanadigan xato yo'q. Xato qilingan savollar ertasi kuni shu yerda paydo bo'ladi.",
-  'winter.buildAria': 'Qorbobo yasash',
   'winter.signalAria': "Qorbobo: keyingi ishorani ko'rsatish",
-  'winter.more': 'Qorbobo uchun yana {n} marta bosing',
+  'winter.roll': 'Qorni dumalating',
+  'winter.stack': "Yana dumalatib, ustiga qo'ying",
+  'winter.oneMore': "Endi boshini ham qo'ying",
   'winter.ready': "Tayyor! Bosing, ishora ko'rsatadi",
   // Traffic rules, item 38
   'winter.poseFront': "Oldi yoki orqasi bilan: to'xtang",

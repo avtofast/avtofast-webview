@@ -470,68 +470,73 @@ body {
   }
 }
 
-.snow-cap {
+.snow-play {
   position: absolute;
-  top: -13px;
-  left: -1px;
-  width: calc(100% + 2px);
-  height: 36px;
+  inset: 0;
+  z-index: 10;
   pointer-events: none;
-  transform-origin: 50% 16px;
-  animation: snow-deepen 45s linear both;
-  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.snow-cap svg {
-  display: block;
-  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
+.snow-play[data-holding],
+.snow-play[data-holding] * {
+  cursor: grabbing;
 }
-@keyframes snow-deepen {
-  from {
-    transform: scaleY(0.45);
-  }
+/* Along the snow a finger rolls a ball; up and down it scrolls the page. */
+.snow-strip {
+  position: absolute;
+  height: 38px;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
 }
-
-.snowball-roll {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: snowball-roll 420ms var(--ease-out-soft) both;
+.snow-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
 }
-@keyframes snowball-roll {
-  from {
-    opacity: 0;
-    transform: translateX(-34px) rotate(-200deg) scale(0.4);
-  }
+/* A ball in the hand or in the air, over everything but sheets and toasts */
+.snow-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.snowball-hint {
-  animation: snowball-hint 5s ease-in-out infinite;
-  will-change: transform;
+.snow-hint {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--brand-text);
+  background: var(--brand-tint);
+  animation: snow-hint 2.6s ease-in-out infinite;
 }
-@keyframes snowball-hint {
+@keyframes snow-hint {
   0%,
-  70%,
   100% {
-    transform: translateX(0);
+    transform: translateX(-26px);
   }
-  80% {
-    transform: translateX(-4px);
+  50% {
+    transform: translateX(26px);
   }
-  90% {
-    transform: translateX(4px);
-  }
-}
-.snowman-arm {
-  transition: transform 380ms var(--ease-out-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   [data-snow='on'] .snowfall {
     display: none;
   }
-  .snow-cap,
-  .snowball-roll,
-  .snowball-hint {
+  .snow-hint {
     animation: none;
-  }
-  .snowman-arm {
-    transition: none;
   }
 }

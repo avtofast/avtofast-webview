@@ -175,9 +175,13 @@ exception to "no illustrations", and the learner turns it off in the profile (`Q
 - **Falling snow** (`Snowfall`): six-armed crystals, never round dots. Moved by CSS transforms only
   and part of the server's HTML, so it falls from the first frame. Never over a question: not in
   practice, drills or the exam tab. Off with `prefers-reduced-motion`.
-- **Lying snow** (`SnowCap`): on home's two top cards; it deepens while the app is open.
-- **The snowman** (`Snowman`): three taps build it from that snow, a new one every day. It is a
-  traffic controller: each tap shows a signal and what it means (traffic rules, item 38).
+- **Snow to play with** (`SnowPlay`, physics in `lib/snowPlay.ts`): lies on home's cards marked
+  `data-snow-ledge`. Nothing forms by itself: the learner rolls a ball along the snow (it grows, the
+  track thins and slowly fills again), lifts it, stacks it, flicks or throws it away, or drops it on
+  the other card. Works with a mouse and a finger; up and down over the snow still scrolls the page.
+- **The snowman**: three balls stacked. It is a traffic controller: each tap shows a signal and what
+  it means (traffic rules, item 38). What was built is kept until the end of the day.
+- Drawn on a canvas only while something moves; at rest it costs nothing.
 - Colours: `--snow`, `--snow-shade`, `--flake`.
 
 ## 8. Do / Don't

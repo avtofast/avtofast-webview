@@ -6,7 +6,6 @@ import type { Dashboard, LearningProfile, TopicSummary } from '@/types';
 import { Badge, Card, ProgressBar, Segmented, Skeleton, type Tone } from '@/components/ui/Surface';
 import { passVerdict, READY_AT } from '@/components/learning/MasteryMap';
 import { formatDayMonth, useT, type TFunction } from '@/i18n';
-import { SnowCap } from '@/components/winter/SnowCap';
 import { DAILY, dailyFor, type DailyId } from '@/lib/goal';
 
 // How long the work still ahead takes, in minutes. A 20-question test is
@@ -35,8 +34,7 @@ export function ReadinessSummary({ dashboard, learning, className = '' }: { dash
   const goal = Math.round(READY_AT * 100);
 
   return (
-    <Card as="section" className={`relative flex flex-col gap-3 ${className}`} aria-label={t('ready.title')}>
-      <SnowCap />
+    <Card as="section" className={`flex flex-col gap-3 ${className}`} aria-label={t('ready.title')} data-snow-ledge>
       <div className="flex items-center justify-between gap-2">
         <h2 className="type-title text-ink">{t('ready.title')}</h2>
         <Badge tone={badge.tone}>{badge.label}</Badge>
