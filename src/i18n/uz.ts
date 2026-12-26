@@ -441,6 +441,16 @@ export const uz = {
   'profile.carModel': "Videolardagi avtomobil modeli (rangi o'zgartirilgan)",
   'profile.logoutText': 'Shu brauzerdan chiqish. Natijalaringiz saqlanib qoladi.',
 
+  // --- Saved questions ---
+  'saved.title': 'Saqlanganlar',
+  'saved.action': 'Savolni saqlash',
+  'saved.done': 'Saqlandi',
+  'saved.doneFirst': "Saqlandi. Uni O'rganish bo'limida topasiz",
+  'saved.removed': 'Saqlanganlardan olib tashlandi',
+  'saved.failed': "Saqlab bo'lmadi. Internetni tekshiring",
+  'saved.start': '{n} ta savolni ishlash',
+  'saved.empty': "Hali saqlangan savol yo'q. Testda savol yonidagi xatcho'pni bosing.",
+
   // --- Statistics ---
   'stats.title': 'Statistika',
   'stats.loadError': "Statistikani yuklab bo'lmadi.",

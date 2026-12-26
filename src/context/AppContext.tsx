@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Coverage, Dashboard, ExamRecord, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, TabType, Ticket, TopicSummary } from '@/types';
+import type { Coverage, Dashboard, ExamRecord, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, SavedQuestion, TabType, Ticket, TopicSummary } from '@/types';
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
@@ -36,6 +36,10 @@ interface AppContextType {
   exams: ExamRecord[] | null;
   statsFailed: boolean;
   loadStats: () => void;
+  // The questions the learner saved, latest first. Null until they are known,
+  // and then nothing can be saved either.
+  saved: SavedQuestion[] | null;
+  setSaved: (question: SavedQuestion, on: boolean) => void;
   // Whether the audio and video explanations are open to this learner. Null
   // while unknown, which locks nobody out.
   explainerAccess: ExplainerAccess | null;
@@ -98,6 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [exams, setExams] = useState<ExamRecord[] | null>(null);
   const [statsFailed, setStatsFailed] = useState(false);
+  const [saved, setSavedList] = useState<SavedQuestion[] | null>(null);
   const [explainerAccess, setExplainerAccess] = useState<ExplainerAccess | null>(null);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
@@ -112,6 +117,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => console.warn('API: access failed', err));
   }, []);
 
+  // A list asked for before the learner saved something is out of date when
+  // it comes.
+  const savedSeq = useRef(0);
   const statsSeq = useRef(0);
   const loadStats = useCallback(() => {
     const seq = ++statsSeq.current;
@@ -131,13 +139,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Another learner may be next; an answer still on its way is not theirs.
   const clearStats = useCallback(() => {
     statsSeq.current++;
+    savedSeq.current++;
+    setSavedList(null);
     setCoverage(null);
     setExams(null);
     setStatsFailed(false);
   }, []);
 
+  const loadSaved = useCallback(() => {
+    const seq = ++savedSeq.current;
+    api
+      .getSaved()
+      .then((list) => {
+        if (seq === savedSeq.current) setSavedList(list);
+      })
+      .catch((err) => console.warn('API: saved questions failed', err));
+  }, []);
+
   const refresh = useCallback(async () => {
     loadAccess();
+    loadSaved();
     try {
       const [d, t, k] = await Promise.all([api.getDashboard(), api.getTopics(), api.getTickets()]);
       setDashboard(d);
@@ -154,7 +175,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .getLearning()
       .then(setLearning)
       .catch((err) => console.warn('API: learning profile failed', err));
-  }, [loadAccess]);
+  }, [loadAccess, loadSaved]);
 
   useEffect(() => {
     try {
@@ -189,6 +210,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastMessage(null), 3000);
   }, []);
+
+  const savedCount = saved?.length ?? 0;
+  // The latest tap on each question, so that an older one that fails does not
+  // undo it.
+  const lastTap = useRef(new Map<string, number>());
+  const setSaved = useCallback(
+    (question: SavedQuestion, on: boolean) => {
+      const seq = ++savedSeq.current;
+      lastTap.current.set(question.id, seq);
+      const put = (inList: boolean) =>
+        setSavedList((list) => {
+          const others = (list ?? []).filter((q) => q.id !== question.id);
+          return inList ? [question, ...others] : others;
+        });
+      haptic('light');
+      // On the screen at once; back to what it was if the server did not get it.
+      put(on);
+      showToast(t(!on ? 'saved.removed' : savedCount === 0 ? 'saved.doneFirst' : 'saved.done'));
+      api.setSaved(question.id, on).catch((err) => {
+        console.warn('question not saved', err);
+        showToast(t('saved.failed'));
+        if (lastTap.current.get(question.id) === seq) put(!on);
+        loadSaved();
+      });
+    },
+    [savedCount, haptic, showToast, t, loadSaved],
+  );
 
   const goalSeq = useRef(0);
   const setDailyTime = useCallback(
@@ -386,6 +434,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         exams,
         statsFailed,
         loadStats,
+        saved,
+        setSaved,
         explainerAccess,
         refreshAccess: loadAccess,
         setExplainerAccess,

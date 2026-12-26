@@ -17,6 +17,7 @@ import type {
   PracticeSession,
   Question,
   RoadSignGroup,
+  SavedQuestion,
   Ticket,
   TopicSummary,
   TopicTest,
@@ -453,6 +454,10 @@ class ApiService {
       await this.answersSaved();
     } else if (request.kind === 'traps') {
       body.mode = 'traps';
+    } else if (request.kind === 'saved') {
+      body.mode = 'saved';
+      if (request.first) body.questionId = request.first;
+      await this.answersSaved();
     } else if (request.kind === 'state') {
       // What was just answered has changed its state.
       body.mode = request.state;
@@ -472,7 +477,7 @@ class ApiService {
       idempotent: true,
     }).catch((err) => {
       // None left for now is an empty set, not a failure.
-      if ((request.kind === 'traps' || request.kind === 'state') && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
+      if (['traps', 'state', 'saved'].includes(request.kind) && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
       throw err;
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };
@@ -501,6 +506,31 @@ class ApiService {
   async getCoverage(): Promise<Coverage> {
     await this.answersSaved();
     return this.request<Coverage>(`/me/coverage?packId=${PACK_ID}`);
+  }
+
+  async getSaved(): Promise<SavedQuestion[]> {
+    await this.answersSaved();
+    const res = await this.request<{ items: SavedQuestion[] | null }>(`/me/saved-questions?packId=${PACK_ID}&locale=${this.locale}`);
+    return res.items ?? [];
+  }
+
+  // The last save of each question still on its way. The next one waits for
+  // it, so that two quick taps cannot arrive in the wrong order.
+  private lastSave = new Map<string, Promise<void>>();
+
+  async setSaved(questionId: string, on: boolean): Promise<void> {
+    const before = this.lastSave.get(questionId) ?? Promise.resolve();
+    const sent = before
+      .catch(() => undefined)
+      .then(() => this.request<void>(`/me/saved-questions/${encodeURIComponent(questionId)}`, { method: on ? 'PUT' : 'DELETE' }));
+    this.lastSave.set(questionId, sent);
+    this.saving.add(sent);
+    try {
+      await sent;
+    } finally {
+      this.saving.delete(sent);
+      if (this.lastSave.get(questionId) === sent) this.lastSave.delete(questionId);
+    }
   }
 
   // Finished mock exams, latest first.

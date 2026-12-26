@@ -130,6 +130,15 @@ export type TopicCoverage = CoverageCounts & { category: string };
 // How much of the question bank is worked through (GET /me/coverage).
 export type Coverage = CoverageCounts & { topics: TopicCoverage[] };
 
+// A question the learner saved to come back to (GET /me/saved-questions).
+export interface SavedQuestion {
+  id: string;
+  category: string;
+  prompt: string;
+  state: QuestionState;
+  savedAt: string;
+}
+
 // A finished mock exam.
 export interface ExamRecord {
   id: string;
@@ -158,6 +167,8 @@ export type PracticeRequest =
   // The learner's own questions by where they stand on each: never met, wrong
   // the last time, or right only once.
   | { kind: 'state'; state: UnfinishedState; category?: string }
+  // "Saqlanganlar": the questions the learner saved, from one of them if given.
+  | { kind: 'saved'; first?: string }
   | { kind: 'retry'; questions: Question[] };
 
 export interface PracticeSession {

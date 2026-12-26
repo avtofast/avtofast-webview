@@ -20,6 +20,7 @@ import { LessonBar } from '@/components/learning/LessonBar';
 import { FirstNote } from '@/components/test/FirstNote';
 import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
 import { useSpokenAudio } from '@/components/test/AudioExplanation';
+import { BookmarkButton } from '@/components/test/BookmarkButton';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
 import { studyMinutes } from '@/lib/goal';
@@ -82,6 +83,9 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang, lesson
   if (request.kind === 'state') {
     return { title: t(`stats.session.${request.state}`), subtitle: topicOrAll(request.category) };
   }
+  if (request.kind === 'saved') {
+    return { title: t('saved.title'), subtitle: t('practice.allTopics') };
+  }
   if (request.kind === 'mistakes') {
     return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
   }
@@ -89,7 +93,7 @@ function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang, lesson
 }
 
 export function PracticeScreen() {
-  const { practiceRequest, closePractice, startPractice, topics, ticketCount, explainerAccess, setExplainerAccess, refreshAccess, premiumOpen, openPremium: showPremium, showToast } = useApp();
+  const { practiceRequest, closePractice, startPractice, topics, ticketCount, saved, setSaved, explainerAccess, setExplainerAccess, refreshAccess, premiumOpen, openPremium: showPremium, showToast } = useApp();
   const { haptic } = useTelegram();
   const { t, rich, lang } = useT();
 
@@ -181,6 +185,7 @@ export function PracticeScreen() {
   }, [questionId, session]);
 
   const answer = question ? answers[question.id] : undefined;
+  const isSaved = Boolean(question && saved?.some((q) => q.id === questionKey(question)));
   // Open before the answer too: hearing the rule first is a way to learn it.
   const explainer = explainerFor(question, question && opened[`${lang}:${questionKey(question)}`]);
   const locked = !explainer?.open && explainerAccess?.state === 'locked';
@@ -606,6 +611,19 @@ export function PracticeScreen() {
               >
                 <QuestionText
                   eyebrow={`${t('common.questionN', { n: current + 1 })}${practiceRequest.kind !== 'topic_test' ? ` · ${categoryMeta(question.category, lang).title}` : ''}`}
+                  action={
+                    saved && (
+                      <BookmarkButton
+                        saved={isSaved}
+                        onToggle={() =>
+                          setSaved(
+                            { id: questionKey(question), category: question.category, prompt: question.text, state: 'new', savedAt: new Date().toISOString() },
+                            !isSaved,
+                          )
+                        }
+                      />
+                    )
+                  }
                 >
                   {question.text}
                 </QuestionText>

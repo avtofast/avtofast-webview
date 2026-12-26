@@ -109,12 +109,16 @@ export function QuestionLayout({ media, stacked = false, children }: QuestionLay
 }
 
 // The question itself. The eyebrow (number, topic) repeats the header, so a
-// phone leaves it out and gives the line to the options.
-export function QuestionText({ eyebrow, children }: { eyebrow?: string; children: React.ReactNode }) {
+// phone leaves it out and gives the line to the options. The action (save the
+// question) sits at the end of the first line and takes no height of its own.
+export function QuestionText({ eyebrow, action, children }: { eyebrow?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div>
-      {eyebrow && <div className="hidden md:block type-label text-muted mb-2 tnum">{eyebrow}</div>}
-      <h2 className="type-question !text-[length:var(--q-size)] !leading-[var(--q-line)] text-ink whitespace-pre-line selectable">{children}</h2>
+    <div className="flex items-start gap-2">
+      <div className="flex-1 min-w-0">
+        {eyebrow && <div className="hidden md:block type-label text-muted mb-2 tnum">{eyebrow}</div>}
+        <h2 className="type-question !text-[length:var(--q-size)] !leading-[var(--q-line)] text-ink whitespace-pre-line selectable">{children}</h2>
+      </div>
+      {action}
     </div>
   );
 }
