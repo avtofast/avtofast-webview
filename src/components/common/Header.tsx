@@ -42,6 +42,7 @@ export function Header() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
+                  data-tour={item.id}
                   aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-2 h-9 px-3 lg:px-4 rounded-full text-[14px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-ring ${
                     active ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink'

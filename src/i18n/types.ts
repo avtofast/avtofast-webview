@@ -5,6 +5,9 @@ export type Lang = 'uz' | 'oz' | 'ru';
 
 export const LANGS: Lang[] = ['uz', 'oz', 'ru'];
 
+// Each language is named in itself.
+export const LANGUAGE_NAMES: Record<Lang, string> = { uz: "O'zbekcha", oz: 'Ўзбекча', ru: 'Русский' };
+
 // Russian nouns take three forms after a number: 1 вопрос, 2 вопроса,
 // 5 вопросов. Uzbek has one, so its entries are plain strings.
 export interface Plural {

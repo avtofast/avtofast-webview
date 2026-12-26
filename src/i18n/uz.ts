@@ -428,6 +428,8 @@ export const uz = {
   'profile.settings': 'Sozlamalar',
   'profile.darkMode': 'Tungi rejim',
   'profile.snow': 'Qor',
+  'profile.tour': 'Ilova bilan tanishish',
+  'profile.tourText': "Asosiy sahifadagi 4 ta muhim joy",
   'profile.on': 'Yoqilgan',
   'profile.off': "O'chirilgan",
   'profile.language': 'Til',
@@ -511,6 +513,29 @@ export const uz = {
   'onb.step': 'Qadam {n} / {total}',
   'onb.langTitle': 'Tilni tanlang',
   'onb.langWelcome': "Avtofast'ga xush kelibsiz! Haydovchilik imtihoniga tayyorgarlikni boshlaymiz.",
+
+  // --- Tour of home, and the notes on the first question ---
+  'tour.welcome': 'Xush kelibsiz!',
+  'tour.aria': 'Ilova bilan tanishish',
+  'tour.next': 'Keyingi',
+  'tour.skip': "O'tkazib yuborish",
+  'tour.start': 'Boshlash',
+  'tour.done': 'Tushunarli',
+  'tour.readyTitle': 'Tayyorlik foizi',
+  'tour.readyText': "Bugun imtihon topshirsangiz, o'tish ehtimolingiz shuncha. Mashq qilganingiz sari yangilanadi.",
+  'tour.readyTextNew': "Imtihonga qanchalik tayyor ekaningizni ko'rsatadi. Diagnostikadan keyin o'tish ehtimolingiz chiqadi.",
+  'tour.mistakesTitle': 'Xatolarim',
+  'tour.mistakesText': "Xato qilgan savollaringiz shu yerga tushadi va o'rganguningizcha qaytadi.",
+  'tour.examTitle': 'Sinov imtihoni',
+  'tour.examText': "Haqiqiy imtihondagidek: 20 ta savol, 25 daqiqa, uchinchi xatoda to'xtaydi.",
+  'tour.startTitle': 'Shu yerdan boshlaymiz',
+  'tour.startText': "16 ta savol bilan bilimingizni aniqlab, sizga mos reja tuzamiz.",
+  'tour.nextTitle': 'Har kuni shu yerdan',
+  'tour.nextText': "Bugun nima qilish kerakligi shu yerda turadi. Ilovani ochib, shu tugmani bossangiz bo'ldi.",
+  'note.why': "«Nega?» rasmiy izohni ochadi. U doim bepul.",
+  'note.both': "{audio} izohni ovozda aytadi, {video} videoda ko'rsatadi.",
+  'note.audio': '{audio} izohni ovozda aytadi.',
+  'note.video': "{video} izohni videoda ko'rsatadi.",
 } satisfies Record<string, Entry>;
 
 export type MessageKey = keyof typeof uz;

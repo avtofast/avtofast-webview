@@ -9,6 +9,7 @@ import { categoryMeta, groupTitle } from '@/data/categories';
 import { useT, type Lang, type TFunction, type RichFunction } from '@/i18n';
 import { DEFAULT_DAILY, DEFAULT_WHEN, readGoal, saveGoal, type DailyId, type ExamWhenId } from '@/lib/goal';
 import { GoalPicker } from '@/components/learning/GoalPicker';
+import { LanguagePicker } from '@/components/learning/LanguagePicker';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { OptionButton, OptionList } from '@/components/test/OptionButton';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
@@ -238,6 +239,8 @@ export function DiagnosticScreen() {
 function Intro({ t, skipGoal, onStart }: { t: TFunction; skipGoal: boolean; onStart: () => void }) {
   return (
     <div className="flex flex-col gap-6 animate-rise-in">
+      {/* Straight from the bot's button, before home ever asked. */}
+      {!skipGoal && <LanguagePicker />}
       <div className="flex flex-col items-center text-center gap-4 pt-2">
         <span className="w-16 h-16 rounded-[22px] bg-brand text-white flex items-center justify-center">
           <Target className="w-8 h-8" />

@@ -15,6 +15,7 @@ import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHead
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
 import { LessonBar } from '@/components/learning/LessonBar';
+import { HomeTour } from '@/components/onboarding/HomeTour';
 import { SnowPlay } from '@/components/winter/SnowPlay';
 import { MasteryMap } from '@/components/learning/MasteryMap';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
@@ -183,6 +184,8 @@ export function HomeScreen() {
 
   return (
     <Page>
+      <HomeTour ready={!!dashboard && !!next} />
+
       {/* Greeting + today's goal */}
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
@@ -216,7 +219,7 @@ export function HomeScreen() {
         <ReadinessSummary className="lg:col-span-2" dashboard={dashboard} learning={learning} />
 
         {/* Next step — the one thing to do now */}
-        <Card float data-snow-ledge className="lg:col-span-3 flex flex-col gap-3 sm:gap-5 !p-5 sm:!p-6">
+        <Card float data-snow-ledge data-tour="next" className="lg:col-span-3 flex flex-col gap-3 sm:gap-5 !p-5 sm:!p-6">
           {next ? (
             <>
               <div className="flex items-start justify-between gap-3">
@@ -313,6 +316,7 @@ export function HomeScreen() {
           onClick={() => startSignDrill()}
         />
         <QuickAction
+          tour="mistakes"
           icon={Target}
           title={t('home.qa.mistakes')}
           hint={dashboard ? (dashboard.dueMistakeCount > 0 ? t('unit.reviews', { n: dashboard.dueMistakeCount }) : t('home.qa.none')) : ' '}
@@ -388,18 +392,21 @@ function QuickAction({
   title,
   hint,
   badge,
+  tour,
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   hint: string;
   badge?: number;
+  tour?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      data-tour={tour}
       className="group relative p-4 bg-surface shadow-card rounded-card flex flex-col items-start gap-4 text-left pressable focus-ring cursor-pointer hover:shadow-float"
     >
       <span className="w-10 h-10 rounded-xl bg-surface-2 text-ink flex items-center justify-center">

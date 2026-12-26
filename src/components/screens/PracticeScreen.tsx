@@ -17,6 +17,7 @@ import { OptionButton, OptionList, OptionState, optionLetter } from '@/component
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
 import { LessonBar } from '@/components/learning/LessonBar';
+import { FirstNote } from '@/components/test/FirstNote';
 import { AudioButton, VideoButton } from '@/components/test/ExplainerButtons';
 import { useSpokenAudio } from '@/components/test/AudioExplanation';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
@@ -654,6 +655,11 @@ export function PracticeScreen() {
       {/* Footer */}
       {session && !finished && (
         <footer className="shrink-0 frost border-t border-line safe-bottom">
+          {question && (
+            <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto`}>
+              <FirstNote questionId={question.id} why={why} audio={Boolean(explainer?.hasAudio)} video={Boolean(explainer?.hasVideo)} />
+            </div>
+          )}
           <div className={`w-full ${QUESTION_PAGE_WIDTH} mx-auto ${QUESTION_FOOTER}`}>
             <span className="hidden md:contents">
               <IconButton label={t('common.prevQuestion')} tone="filled" size="lg" onClick={() => goTo(current - 1)} disabled={current === 0}>

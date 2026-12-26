@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useT, type MessageKey } from '@/i18n';
 import { keepSnow, keptSnow, snowTaught, teachSnow, useSnow } from '@/lib/snow';
+import { useTour } from '@/lib/tour';
 import { SnowWorld, type Ledge, type SnowEvent } from '@/lib/snowPlay';
 import { drawPile, drawSeat, drawSpecks, drawStack, readPaint, signalOf } from './paint';
 
@@ -68,6 +69,8 @@ function Play() {
   const [ledges, setLedges] = useState<Ledge[]>([]);
   const [handles, setHandles] = useState<Handle[]>([]);
   const [hint, setHint] = useState(() => snowTaught() === 0);
+  // One thing to learn at a time: the snow waits for the tour of home.
+  const toured = useTour() === 'done';
   const say = useRef({ showToast, haptic, t });
   useEffect(() => {
     say.current = { showToast, haptic, t };
@@ -368,7 +371,7 @@ function Play() {
           <div key={h.id} ref={track(h.id)} data-snow={h.id} aria-hidden className="snow-handle" />
         ),
       )}
-      {hint && ledges[0] && (
+      {hint && toured && ledges[0] && (
         <span aria-hidden className="snow-hint" style={{ left: ledges[0].x + ledges[0].w * 0.3, top: ledges[0].y - 31 }}>
           <Hand className="w-3.5 h-3.5" />
           {t('winter.roll')}

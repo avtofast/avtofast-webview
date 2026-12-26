@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Brain, Check, CircleCheck, Crown, Flame, Languages, LogOut, Moon, Send, Snowflake, Star, Target, Trophy, User } from 'lucide-react';
+import { Brain, Check, CircleCheck, Compass, Crown, Flame, Languages, LogOut, Moon, Send, Snowflake, Star, Target, Trophy, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
@@ -10,10 +10,8 @@ import { Badge, BigStat, Card, IconTile, ListGroup, ProgressBar, Row, SectionHea
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { shortDate } from '@/components/premium/PremiumSheet';
 import { setSnow, useSnow } from '@/lib/snow';
-import { htmlLang, LANGS, useT, type Lang } from '@/i18n';
-
-// Each language is named in itself.
-const LANGUAGE_NAMES: Record<Lang, string> = { uz: "O'zbekcha", oz: 'Ўзбекча', ru: 'Русский' };
+import { setTour } from '@/lib/tour';
+import { htmlLang, LANGS, LANGUAGE_NAMES, useT } from '@/i18n';
 
 function CreditLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -41,7 +39,7 @@ function Switch({ on }: { on: boolean }) {
 }
 
 export function ProfileScreen() {
-  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium } = useApp();
+  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium, setActiveTab } = useApp();
   const { user, isTelegram, haptic } = useTelegram();
   const snow = useSnow();
   const { t, lang } = useT();
@@ -202,6 +200,16 @@ export function ProfileScreen() {
               trailing={<Switch on={snow.on} />}
             />
           )}
+          <Row
+            leading={<IconTile icon={Compass} />}
+            title={t('profile.tour')}
+            subtitle={t('profile.tourText')}
+            chevron
+            onClick={() => {
+              setActiveTab('home');
+              setTour('replay');
+            }}
+          />
         </ListGroup>
       </section>
 

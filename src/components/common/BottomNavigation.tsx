@@ -31,6 +31,7 @@ export function BottomNavigation() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
+              data-tour={item.id}
               aria-current={active ? 'page' : undefined}
               className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer select-none focus-ring rounded-xl ${
                 active ? 'text-brand-text' : 'text-muted hover:text-ink'

@@ -34,7 +34,7 @@ export function ReadinessSummary({ dashboard, learning, className = '' }: { dash
   const goal = Math.round(READY_AT * 100);
 
   return (
-    <Card as="section" className={`flex flex-col gap-3 ${className}`} aria-label={t('ready.title')} data-snow-ledge>
+    <Card as="section" className={`flex flex-col gap-3 ${className}`} aria-label={t('ready.title')} data-snow-ledge data-tour="readiness">
       <div className="flex items-center justify-between gap-2">
         <h2 className="type-title text-ink">{t('ready.title')}</h2>
         <Badge tone={badge.tone}>{badge.label}</Badge>

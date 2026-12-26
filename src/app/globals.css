@@ -499,6 +499,13 @@ body {
   touch-action: none;
   cursor: grab;
 }
+/* The part of home the tour is at: lit, the rest of the screen dimmed */
+.tour-light {
+  box-shadow: 0 0 0 200vmax rgba(8, 12, 20, 0.62);
+}
+.dark .tour-light {
+  box-shadow: 0 0 0 2px var(--line-strong), 0 0 0 200vmax rgba(0, 0, 0, 0.7);
+}
 /* A ball in the hand or in the air, over everything but sheets and toasts */
 .snow-sky {
   position: fixed;
