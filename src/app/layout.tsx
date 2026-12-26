@@ -5,6 +5,7 @@ import './globals.css';
 import { TelegramProvider } from '@/context/TelegramContext';
 import { AppProvider } from '@/context/AppContext';
 import { LanguageProvider } from '@/i18n';
+import { SNOW_SCRIPT } from '@/lib/snowScript';
 
 const inter = Inter({
   // Cyrillic for Russian; cyrillic-ext for Uzbek Cyrillic (ў, қ, ғ, ҳ).
@@ -51,6 +52,7 @@ export default function RootLayout({
     // the learner's language on the client (LanguageProvider).
     <html lang="uz" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: SNOW_SCRIPT }} />
         <Script
           src="https://telegram.org/js/telegram-web-app.js"
           strategy="beforeInteractive"

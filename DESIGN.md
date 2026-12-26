@@ -167,7 +167,20 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   same sign group. Leitner boxes with 1/3/7/14/30-day gaps; a miss returns at the end of
   the session and again next day; box 4+ counts as learned. Progress is kept on the device.
 
-## 7. Do / Don't
+## 7. Winter
+
+From December to February the app has snow (`lib/snow.ts`, `components/winter/`). It is the one
+exception to "no illustrations", and the learner turns it off in the profile (`Qor`).
+
+- **Falling snow** (`Snowfall`): six-armed crystals, never round dots. Moved by CSS transforms only
+  and part of the server's HTML, so it falls from the first frame. Never over a question: not in
+  practice, drills or the exam tab. Off with `prefers-reduced-motion`.
+- **Lying snow** (`SnowCap`): on home's two top cards; it deepens while the app is open.
+- **The snowman** (`Snowman`): three taps build it from that snow, a new one every day. It is a
+  traffic controller: each tap shows a signal and what it means (traffic rules, item 38).
+- Colours: `--snow`, `--snow-shade`, `--flake`.
+
+## 8. Do / Don't
 
 - Do keep touch targets ≥44px, primary CTAs 52px and full-width on phones.
 - Do let official rule text be selectable (`.selectable`).

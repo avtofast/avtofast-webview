@@ -16,6 +16,7 @@ import { SignDrillScreen } from '@/components/screens/SignDrillScreen';
 import { DiagnosticScreen } from '@/components/screens/DiagnosticScreen';
 import { PremiumSheet } from '@/components/premium/PremiumSheet';
 import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
+import { Snowfall } from '@/components/winter/Snowfall';
 
 export default function Page() {
   const { activeTab, practiceRequest, signDrill, diagnosticOpen, needsLogin } = useApp();
@@ -25,6 +26,7 @@ export default function Page() {
   if (needsLogin) {
     return (
       <DeviceWrapper>
+        <Snowfall />
         <OnboardingScreen />
       </DeviceWrapper>
     );
@@ -33,6 +35,9 @@ export default function Page() {
   return (
     <DeviceWrapper>
       <Toast />
+
+      {/* Never over a question: not in practice, drills or the exam tab. */}
+      {!practiceRequest && !signDrill && !diagnosticOpen && activeTab !== 'exam' && <Snowfall />}
 
       <Header />
 

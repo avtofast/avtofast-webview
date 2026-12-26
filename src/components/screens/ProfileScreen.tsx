@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Brain, Check, CircleCheck, Crown, Flame, Languages, LogOut, Moon, Send, Star, Target, Trophy, User } from 'lucide-react';
+import { Brain, Check, CircleCheck, Crown, Flame, Languages, LogOut, Moon, Send, Snowflake, Star, Target, Trophy, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
@@ -9,6 +9,7 @@ import { Page } from '@/components/common/DeviceWrapper';
 import { Badge, BigStat, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, StatStrip } from '@/components/ui/Surface';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { shortDate } from '@/components/premium/PremiumSheet';
+import { setSnow, useSnow } from '@/lib/snow';
 import { htmlLang, LANGS, useT, type Lang } from '@/i18n';
 
 // Each language is named in itself.
@@ -22,9 +23,27 @@ function CreditLink({ href, children }: { href: string; children: React.ReactNod
   );
 }
 
+// The state of a row that turns something on or off; the row takes the tap.
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span
+      role="switch"
+      aria-checked={on}
+      className={`w-[51px] h-[31px] rounded-full p-0.5 transition-colors duration-200 shrink-0 ${on ? 'bg-success' : 'bg-surface-3'}`}
+    >
+      <span
+        className={`block w-[27px] h-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out-soft ${
+          on ? 'translate-x-5' : 'translate-x-0'
+        }`}
+      />
+    </span>
+  );
+}
+
 export function ProfileScreen() {
   const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium } = useApp();
-  const { user, isTelegram } = useTelegram();
+  const { user, isTelegram, haptic } = useTelegram();
+  const snow = useSnow();
   const { t, lang } = useT();
   const [langOpen, setLangOpen] = useState(false);
   const signs = useSignDrillStats();
@@ -169,20 +188,20 @@ export function ProfileScreen() {
             title={t('profile.darkMode')}
             subtitle={isDarkMode ? t('profile.on') : t('profile.off')}
             onClick={toggleDarkMode}
-            trailing={
-              <span
-                role="switch"
-                aria-checked={isDarkMode}
-                className={`w-[51px] h-[31px] rounded-full p-0.5 transition-colors duration-200 shrink-0 ${isDarkMode ? 'bg-success' : 'bg-surface-3'}`}
-              >
-                <span
-                  className={`block w-[27px] h-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out-soft ${
-                    isDarkMode ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </span>
-            }
+            trailing={<Switch on={isDarkMode} />}
           />
+          {snow.winter && (
+            <Row
+              leading={<IconTile icon={Snowflake} />}
+              title={t('profile.snow')}
+              subtitle={snow.on ? t('profile.on') : t('profile.off')}
+              onClick={() => {
+                haptic('light');
+                setSnow(!snow.on);
+              }}
+              trailing={<Switch on={snow.on} />}
+            />
+          )}
         </ListGroup>
       </section>
 
