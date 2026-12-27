@@ -32,7 +32,8 @@ export function Header() {
             </span>
           </button>
 
-          {/* Tablet and desktop: the tabs live here instead of the bottom bar. */}
+          {/* Tablet and desktop: the tabs live here instead of the bottom bar.
+              A tablet has room for the words alone: Russian ones are long. */}
           <nav className="hidden md:flex items-center gap-1 p-1 rounded-full bg-surface-2" aria-label={t('nav.aria')}>
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -44,11 +45,11 @@ export function Header() {
                   onClick={() => setActiveTab(item.id)}
                   data-tour={item.id}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-2 h-9 px-3 lg:px-4 rounded-full text-[14px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-ring ${
+                  className={`flex items-center gap-2 h-9 px-2.5 lg:px-4 rounded-full text-[14px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-ring ${
                     active ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-brand-text' : ''}`} strokeWidth={active ? 2.3 : 2} />
+                  <Icon className={`hidden lg:block w-4 h-4 ${active ? 'text-brand-text' : ''}`} strokeWidth={active ? 2.3 : 2} />
                   {t(item.label)}
                 </button>
               );
@@ -78,11 +79,12 @@ export function Header() {
               {isDarkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
             </button>
 
+            {/* On a tablet the menu's own "Profil" is enough. */}
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
               aria-label={t('nav.profile')}
-              className="w-9 h-9 rounded-full bg-brand text-white text-[14px] font-semibold flex items-center justify-center pressable focus-ring cursor-pointer"
+              className="w-9 h-9 rounded-full bg-brand text-white text-[14px] font-semibold flex md:max-lg:hidden items-center justify-center pressable focus-ring cursor-pointer"
             >
               {user?.first_name ? user.first_name[0].toUpperCase() : <User className="w-4 h-4" />}
             </button>
