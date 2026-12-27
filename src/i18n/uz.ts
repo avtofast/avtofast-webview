@@ -458,6 +458,17 @@ export const uz = {
   'saved.start': '{n} ta savolni ishlash',
   'saved.empty': "Hali saqlangan savol yo'q. Testda savol yonidagi xatcho'pni bosing.",
 
+  // --- Numbers ---
+  'numbers.title': 'Raqamlar',
+  'numbers.subtitle': 'Bir raqam va unga tegishli hamma holat',
+  'numbers.hide': 'Raqamlarni yashirish',
+  'numbers.hiddenHint': 'Avval eslang, keyin raqamni bosib tekshiring',
+  'numbers.reveal': "Raqamni ko'rsatish",
+  'numbers.start': '{group}: {n} ta savol',
+  'numbers.session': 'Rasmiy savollar',
+  'numbers.loadError': "Raqamlarni yuklab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
+  'home.qa.numbers': 'Tezlik, masofa, yosh · {n} ta savol',
+
   // --- Twin questions ---
   'twins.title': 'Egizak savollar',
   'twins.subtitle': "O'xshash savollarni farqlashni o'rganing",

@@ -174,6 +174,8 @@ type PracticeKind =
   | { kind: 'state'; state: UnfinishedState; category?: string }
   // "Saqlanganlar": the questions the learner saved, from one of them if given.
   | { kind: 'saved'; first?: string }
+  // "Raqamlar": the questions that ask for a number, of one group if given.
+  | { kind: 'numbers'; group?: string; title?: string }
   | { kind: 'retry'; questions: Question[] };
 
 // A session left halfway, as the server tells of it.
@@ -186,6 +188,28 @@ export interface UnfinishedTest {
   totalQuestions: number;
   answeredCount: number;
   correctCount: number;
+}
+
+// "Raqamlar": one group of the numbers of the Rules, such as the speeds.
+export interface NumberGroup {
+  id: string;
+  title: string;
+  questionCount: number;
+  sections: NumberSection[];
+}
+
+export interface NumberSection {
+  title: string;
+  numbers: NumberCard[];
+}
+
+export interface NumberCard {
+  value: string;
+  unit: string;
+  // The most that is allowed: drawn as a speed limit sign.
+  limit?: boolean;
+  // The cases the number belongs to.
+  facts: string[];
 }
 
 export interface Unfinished {

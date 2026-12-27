@@ -240,3 +240,19 @@ export function SearchField({ value, onChange, placeholder }: { value: string; o
     </label>
   );
 }
+
+export function Chip({ active, label, count, onClick }: { active: boolean; label: string; count?: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer pressable focus-ring ${
+        active ? 'bg-ink text-canvas' : 'bg-surface text-body shadow-card hover:text-ink'
+      }`}
+    >
+      {label}
+      {count !== undefined && <span className={`tnum ${active ? 'opacity-70' : 'text-faint'}`}>{count}</span>}
+    </button>
+  );
+}

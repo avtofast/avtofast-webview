@@ -33,6 +33,9 @@ export function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang,
   if (request.kind === 'saved') {
     return { title: t('saved.title'), subtitle: t('practice.allTopics') };
   }
+  if (request.kind === 'numbers') {
+    return { title: t('numbers.title'), subtitle: request.title ?? t('numbers.session') };
+  }
   if (request.kind === 'mistakes') {
     return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
   }
@@ -50,6 +53,8 @@ export function resumeRequest(test: UnfinishedTest): PracticeRequest {
       return { kind: 'mistakes', category, resumeId };
     case 'saved':
       return { kind: 'saved', resumeId };
+    case 'numbers':
+      return { kind: 'numbers', resumeId };
     case 'traps':
       return { kind: 'traps', resumeId };
     case 'new':

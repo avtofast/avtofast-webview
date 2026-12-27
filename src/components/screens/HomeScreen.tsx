@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useSyncExternalStore } from 'react';
-import { Bookmark, Bot, Clock, Copy, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
+import { Bookmark, Bot, Clock, Copy, FileCheck, Gauge, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { DAILY, studyMinutes } from '@/lib/goal';
 import { lessonParts } from '@/lib/lesson';
@@ -13,11 +13,13 @@ import { Page } from '@/components/common/DeviceWrapper';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, IconTile, ListGroup, Notice, ProgressBar, Row, SectionHeader, Skeleton, type Tone } from '@/components/ui/Surface';
 import { ProgressRing } from '@/components/ui/ProgressRing';
+import { useNumbers } from '@/hooks/useNumbers';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
 import { LessonBar } from '@/components/learning/LessonBar';
 import { HomeTour } from '@/components/onboarding/HomeTour';
 import { SnowPlay } from '@/components/winter/SnowPlay';
 import { MasteryMap } from '@/components/learning/MasteryMap';
+import { NumbersView } from '@/components/screens/NumbersView';
 import { SavedView } from '@/components/screens/SavedView';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary, UnfinishedTest } from '@/types';
 
@@ -194,6 +196,9 @@ export function HomeScreen() {
     tickets,
     saved,
     savedOpen,
+    numbersOpen,
+    openNumbers,
+    closeNumbers,
     unfinished,
     openSaved,
     closeSaved,
@@ -203,6 +208,7 @@ export function HomeScreen() {
   } = useApp();
   const { user } = useTelegram();
   const { t, lang } = useT();
+  const { groups: numbers } = useNumbers();
   const signStats = useSignDrillStats();
   const hour = useLocalHour();
   const next = learningStep(learning, dashboard, unfinished?.lesson, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
@@ -224,7 +230,10 @@ export function HomeScreen() {
     else showToast(t('home.qa.noMistakesToast'));
   };
 
+  const numberCount = numbers?.reduce((n, g) => n + g.questionCount, 0);
+
   if (savedOpen) return <SavedView saved={saved} onBack={closeSaved} />;
+  if (numbersOpen) return <NumbersView onBack={closeNumbers} />;
 
   return (
     <Page>
@@ -365,6 +374,16 @@ export function HomeScreen() {
             badge={signStats && signStats.due > 0 ? signStats.due : undefined}
             onClick={() => startSignDrill()}
           />
+          <div className="col-span-full border-t border-line mx-1.5 pt-1 mt-1">
+            <Row
+              leading={<IconTile icon={Gauge} color="#D97706" size={44} />}
+              title={t('numbers.title')}
+              subtitle={numberCount ? t('home.qa.numbers', { n: numberCount }) : NBSP}
+              chevron
+              onClick={openNumbers}
+              className="!px-2.5 !py-2.5 rounded-card"
+            />
+          </div>
         </Card>
 
         {/* What moves the number, and when it is there */}

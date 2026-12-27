@@ -582,11 +582,11 @@ export function PracticeScreen() {
                 setFinished(false);
                 setCurrent(i);
               }}
-              // Mistakes answered here are not due any more, and which sign it was
-              // is not known after going on: "again" is these same ones.
+              // Mistakes answered here are not due any more, and which sign or group
+              // of numbers it was is not known after going on: "again" is these same ones.
               onRetry={() =>
                 startPractice(
-                  practiceRequest.kind === 'mistakes' || (practiceRequest.kind === 'sign' && !practiceRequest.code)
+                  practiceRequest.kind === 'mistakes' || (practiceRequest.kind === 'sign' && !practiceRequest.code) || (practiceRequest.kind === 'numbers' && !practiceRequest.group)
                     ? { kind: 'retry', questions }
                     : { ...practiceRequest, resumeId: undefined },
                 )

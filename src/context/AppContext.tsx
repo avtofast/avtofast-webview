@@ -76,6 +76,10 @@ interface AppContextType {
   closeTwins: (left?: LeftTest) => void;
   // The saved questions, over home.
   savedOpen: boolean;
+  // The numbers of the Rules open from home as well.
+  numbersOpen: boolean;
+  openNumbers: () => void;
+  closeNumbers: () => void;
   openSaved: () => void;
   closeSaved: () => void;
 
@@ -137,6 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [twinsResume, setTwinsResume] = useState<string>();
   const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [numbersOpen, setNumbersOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -376,8 +381,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveTabState(tab);
       setPracticeRequest(null);
       setSignDrill(null);
-      // "Asosiy" on the saved questions leads back to home itself.
+      // "Asosiy" on the saved questions or the numbers leads back to home itself.
       setSavedOpen(false);
+      setNumbersOpen(false);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
     },
     [haptic],
@@ -492,6 +498,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
 
+  const openNumbers = useCallback(() => {
+    haptic('light');
+    setNumbersOpen(true);
+    window.scrollTo({ top: 0 });
+  }, [haptic]);
+
+  const closeNumbers = useCallback(() => {
+    setNumbersOpen(false);
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const openDiagnostic = useCallback(() => {
     haptic('medium');
     setPracticeRequest(null);
@@ -569,6 +586,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resumeTest,
         finishTest,
         savedOpen,
+        numbersOpen,
+        openNumbers,
+        closeNumbers,
         openSaved,
         closeSaved,
         startTwins,

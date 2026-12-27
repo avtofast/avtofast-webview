@@ -307,11 +307,13 @@ body {
   padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
 }
 /* Above the tab bar on phones, near the edge where there is none. */
-.resume-bar {
+.resume-bar,
+.above-nav {
   bottom: calc(68px + max(12px, env(safe-area-inset-bottom, 12px)));
 }
 @media (min-width: 768px) {
-  .resume-bar {
+  .resume-bar,
+  .above-nav {
     bottom: 24px;
   }
 }

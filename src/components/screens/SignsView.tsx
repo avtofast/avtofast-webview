@@ -8,7 +8,7 @@ import { useRoadSigns } from '@/hooks/useRoadSigns';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Card, Notice, ProgressBar, SearchField, Skeleton } from '@/components/ui/Surface';
+import { Card, Chip, Notice, ProgressBar, SearchField, Skeleton } from '@/components/ui/Surface';
 import type { RoadSign } from '@/types';
 import { useT } from '@/i18n';
 
@@ -171,22 +171,6 @@ export function SignsView() {
         />
       )}
     </div>
-  );
-}
-
-function Chip({ active, label, count, onClick }: { active: boolean; label: string; count: number; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer pressable focus-ring ${
-        active ? 'bg-ink text-canvas' : 'bg-surface text-body shadow-card hover:text-ink'
-      }`}
-    >
-      {label}
-      <span className={`tnum ${active ? 'opacity-70' : 'text-faint'}`}>{count}</span>
-    </button>
   );
 }
 

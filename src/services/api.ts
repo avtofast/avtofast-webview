@@ -7,6 +7,7 @@ import type {
   OpenedExplainer,
   LearningProfile,
   LessonStatus,
+  NumberGroup,
   ExamRecord,
   ExamRules,
   MockExamResult,
@@ -405,6 +406,11 @@ class ApiService {
     return res.items ?? [];
   }
 
+  async getNumbers(): Promise<NumberGroup[]> {
+    const res = await this.request<{ items: NumberGroup[] | null }>(`/numbers?packId=${PACK_ID}&locale=${this.locale}`);
+    return res.items ?? [];
+  }
+
   async getRoadSigns(): Promise<RoadSignGroup[]> {
     const res = await this.request<{ groups: RoadSignGroup[] }>(`/road-signs?locale=${this.locale}`);
     return res.groups ?? [];
@@ -477,6 +483,11 @@ class ApiService {
     } else if (request.kind === 'saved') {
       body.mode = 'saved';
       if (request.first) body.questionId = request.first;
+      await this.answersSaved();
+    } else if (request.kind === 'numbers') {
+      // The ones just answered wrong come first.
+      body.mode = 'numbers';
+      if (request.group) body.numberGroup = request.group;
       await this.answersSaved();
     } else if (request.kind === 'state') {
       // What was just answered has changed its state.
