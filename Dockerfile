@@ -13,6 +13,12 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# The newest Telegram script; the copy in public/ stays when it cannot be had.
+RUN wget -q -T 20 -O /tmp/telegram-web-app.js https://telegram.org/js/telegram-web-app.js \
+    && grep -q 'window.Telegram.WebApp = ' /tmp/telegram-web-app.js \
+    && node --check /tmp/telegram-web-app.js \
+    && cp /tmp/telegram-web-app.js public/telegram-web-app.js \
+    || echo "telegram.org did not answer: keeping the copy in public/"
 RUN npm run build
 
 FROM node:24-alpine AS run

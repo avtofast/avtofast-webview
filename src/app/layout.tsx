@@ -53,8 +53,11 @@ export default function RootLayout({
     <html lang="uz" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SNOW_SCRIPT }} />
+        {/* Our own copy, renewed with every image (Dockerfile): the page
+            starts only when this has loaded, and telegram.org does not
+            always answer. */}
         <Script
-          src="https://telegram.org/js/telegram-web-app.js"
+          src="/telegram-web-app.js"
           strategy="beforeInteractive"
         />
       </head>
