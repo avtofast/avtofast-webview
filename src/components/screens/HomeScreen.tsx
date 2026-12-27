@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useSyncExternalStore } from 'react';
-import { ArrowRight, Bot, Clock, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
+import { Bookmark, Bot, Clock, Copy, FileCheck, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { DAILY, studyMinutes } from '@/lib/goal';
 import { lessonParts } from '@/lib/lesson';
@@ -18,6 +18,7 @@ import { LessonBar } from '@/components/learning/LessonBar';
 import { HomeTour } from '@/components/onboarding/HomeTour';
 import { SnowPlay } from '@/components/winter/SnowPlay';
 import { MasteryMap } from '@/components/learning/MasteryMap';
+import { SavedView } from '@/components/screens/SavedView';
 import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
 
 interface NextStep {
@@ -162,8 +163,30 @@ function greeting(t: TFunction, h: number): string {
 const never = () => () => {};
 const useLocalHour = () => useSyncExternalStore(never, () => new Date().getHours(), () => null);
 
+// Holds a hint's line while its number is on the way.
+const NBSP = '\u00a0';
+
 export function HomeScreen() {
-  const { setActiveTab, openStudy, startPractice, startSignDrill, openDiagnostic, setDailyTime, learning, dashboard, topics, tickets, loadError, refresh, showToast } = useApp();
+  const {
+    setActiveTab,
+    openStudy,
+    startPractice,
+    startSignDrill,
+    startTwins,
+    openDiagnostic,
+    setDailyTime,
+    learning,
+    dashboard,
+    topics,
+    tickets,
+    saved,
+    savedOpen,
+    openSaved,
+    closeSaved,
+    loadError,
+    refresh,
+    showToast,
+  } = useApp();
   const { user } = useTelegram();
   const { t, lang } = useT();
   const signStats = useSignDrillStats();
@@ -180,7 +203,14 @@ export function HomeScreen() {
 
   const goal = dashboard?.dailyGoal;
   const goalPct = goal && goal.target > 0 ? Math.min(100, (goal.completed / goal.target) * 100) : 0;
-  const reviewMistakes = () => (dashboard?.dueMistakeCount ? startPractice({ kind: 'mistakes' }) : showToast(t('home.qa.noMistakesToast')));
+  const reviewMistakes = () => {
+    // Before the numbers are here there is nothing true to say.
+    if (!dashboard) return;
+    if (dashboard.dueMistakeCount > 0) startPractice({ kind: 'mistakes' });
+    else showToast(t('home.qa.noMistakesToast'));
+  };
+
+  if (savedOpen) return <SavedView saved={saved} onBack={closeSaved} />;
 
   return (
     <Page>
@@ -281,6 +311,48 @@ export function HomeScreen() {
           )}
         </Card>
 
+        {/* Every way to practise, close to the top: what is the learner's own
+            first, then the whole bank. */}
+        <Card className="lg:col-span-5 grid grid-cols-3 md:grid-cols-6 !px-1.5 !py-1">
+          <Tool
+            tour="mistakes"
+            icon={Target}
+            color="#DC2626"
+            title={t('home.qa.mistakes')}
+            hint={dashboard ? (dashboard.dueMistakeCount > 0 ? t('unit.qTa', { n: dashboard.dueMistakeCount }) : t('home.qa.none')) : NBSP}
+            badge={dashboard?.dueMistakeCount || undefined}
+            onClick={reviewMistakes}
+          />
+          <Tool
+            icon={Bookmark}
+            color="#2563EB"
+            title={t('saved.title')}
+            hint={saved ? (saved.length > 0 ? t('unit.qTa', { n: saved.length }) : t('home.qa.none')) : NBSP}
+            onClick={openSaved}
+          />
+          <Tool
+            icon={Copy}
+            color="#7C3AED"
+            title={t('home.qa.twins')}
+            hint={learning?.twinPairCount ? t('unit.pairs', { n: learning.twinPairCount }) : NBSP}
+            onClick={startTwins}
+          />
+          <Tool
+            icon={Layers}
+            title={t('study.topics')}
+            hint={topics ? t('unit.testsFraction', { done: doneTests, total: totalTests }) : NBSP}
+            onClick={() => openStudy('topics')}
+          />
+          <Tool icon={Ticket} title={t('study.tickets')} hint={tickets ? t('unit.tickets', { n: tickets.length }) : NBSP} onClick={() => openStudy('tickets')} />
+          <Tool
+            icon={Signpost}
+            title={t('study.signs')}
+            hint={signStats ? (signStats.due > 0 ? t('unit.reviewsShort', { n: signStats.due }) : `${signStats.learned}/${signStats.total}`) : NBSP}
+            badge={signStats && signStats.due > 0 ? signStats.due : undefined}
+            onClick={() => startSignDrill()}
+          />
+        </Card>
+
         {/* What moves the number, and when it is there */}
         <ReadinessPlan
           className="lg:col-span-5"
@@ -288,42 +360,9 @@ export function HomeScreen() {
           topics={topics}
           learning={learning}
           onTopics={() => openStudy('topics')}
-          onMistakes={reviewMistakes}
           onExam={() => setActiveTab('exam')}
           onDaily={setDailyTime}
         />
-      </div>
-
-      {/* Quick actions */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <QuickAction
-          icon={Layers}
-          title={t('study.topics')}
-          hint={topics ? t('unit.testsFraction', { done: doneTests, total: totalTests }) : ' '}
-          onClick={() => openStudy('topics')}
-        />
-        <QuickAction
-          icon={Signpost}
-          title={t('signs.drill')}
-          hint={
-            signStats
-              ? signStats.due > 0
-                ? t('unit.reviews', { n: signStats.due })
-                : t('home.qa.signsLearned', { learned: signStats.learned, total: signStats.total })
-              : ' '
-          }
-          badge={signStats && signStats.due > 0 ? signStats.due : undefined}
-          onClick={() => startSignDrill()}
-        />
-        <QuickAction
-          tour="mistakes"
-          icon={Target}
-          title={t('home.qa.mistakes')}
-          hint={dashboard ? (dashboard.dueMistakeCount > 0 ? t('unit.reviews', { n: dashboard.dueMistakeCount }) : t('home.qa.none')) : ' '}
-          badge={dashboard?.dueMistakeCount || undefined}
-          onClick={reviewMistakes}
-        />
-        <QuickAction icon={Ticket} title={t('study.tickets')} hint={tickets ? t('unit.tickets', { n: tickets.length }) : ' '} onClick={() => openStudy('tickets')} />
       </div>
 
       {/* Knowledge map: every group, weakest first; a tap practises its weakest topic */}
@@ -387,8 +426,10 @@ export function HomeScreen() {
   );
 }
 
-function QuickAction({
-  icon: Icon,
+// One way to practise: an icon, its name and where the learner stands.
+function Tool({
+  icon,
+  color,
   title,
   hint,
   badge,
@@ -396,6 +437,7 @@ function QuickAction({
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string }>;
+  color?: string;
   title: string;
   hint: string;
   badge?: number;
@@ -407,21 +449,19 @@ function QuickAction({
       type="button"
       onClick={onClick}
       data-tour={tour}
-      className="group relative p-4 bg-surface shadow-card rounded-card flex flex-col items-start gap-4 text-left pressable focus-ring cursor-pointer hover:shadow-float"
+      className="min-w-0 flex flex-col items-center gap-2 pt-3.5 pb-3 rounded-card text-center pressable focus-ring cursor-pointer hover:bg-surface-2/60"
     >
-      <span className="w-10 h-10 rounded-xl bg-surface-2 text-ink flex items-center justify-center">
-        <Icon className="w-5 h-5" />
+      <span className="relative">
+        <IconTile icon={icon} color={color} size={44} />
+        {badge ? (
+          <span className="absolute -top-1.5 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-danger text-white text-[12px] font-semibold tnum ring-2 ring-surface flex items-center justify-center">
+            {badge}
+          </span>
+        ) : null}
       </span>
-      {badge ? (
-        <span className="absolute top-4 right-4 min-w-6 h-6 px-1.5 rounded-full bg-danger text-white text-[12px] font-semibold tnum flex items-center justify-center">
-          {badge}
-        </span>
-      ) : (
-        <ArrowRight className="absolute top-5 right-4 w-4 h-4 text-faint opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-      )}
-      <span className="min-w-0">
-        <span className="block type-title text-ink">{title}</span>
-        <span className="block type-caption text-muted min-h-[18px] truncate">{hint}</span>
+      <span className="w-full min-w-0">
+        <span className="block text-[13px] min-[360px]:text-[14px] leading-[18px] font-semibold text-ink truncate">{title}</span>
+        <span className="block text-[12px] leading-4 text-muted tnum truncate mt-px">{hint}</span>
       </span>
     </button>
   );

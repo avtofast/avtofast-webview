@@ -7,15 +7,17 @@ import { Page } from '@/components/common/DeviceWrapper';
 import { COVERAGE_STATES } from '@/components/learning/Coverage';
 import { BookmarkButton } from '@/components/test/BookmarkButton';
 import { Button } from '@/components/ui/Button';
-import { ListGroup, PageHeader } from '@/components/ui/Surface';
+import { ListGroup, PageHeader, Skeleton } from '@/components/ui/Surface';
 import { categoryMeta } from '@/data/categories';
 import { useT } from '@/i18n';
 import type { SavedQuestion } from '@/types';
 
 const SESSION_SIZE = 20;
 
-// The questions the learner saved, latest first, to go through again.
-export function SavedView({ saved, onBack }: { saved: SavedQuestion[]; onBack: () => void }) {
+// The questions the learner saved, latest first, to go through again. Null
+// while the list is on its way.
+export function SavedView({ saved: list, onBack }: { saved: SavedQuestion[] | null; onBack: () => void }) {
+  const saved = list ?? [];
   const { setSaved, startPractice } = useApp();
   const { t, lang } = useT();
   // One taken off stays in its place until the learner leaves, so a slip of
@@ -43,7 +45,7 @@ export function SavedView({ saved, onBack }: { saved: SavedQuestion[]; onBack: (
         className="self-start -ml-1 flex items-center gap-1.5 h-11 pl-2 pr-3 -my-1 rounded-full type-caption font-semibold text-body hover:bg-surface-2 pressable focus-ring cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        {t('nav.study')}
+        {t('nav.home')}
       </button>
       <PageHeader title={t('saved.title')} subtitle={saved.length > SESSION_SIZE ? t('unit.qTa', { n: saved.length }) : undefined} />
 
@@ -58,7 +60,13 @@ export function SavedView({ saved, onBack }: { saved: SavedQuestion[]; onBack: (
         </Button>
       )}
 
-      {shown.length === 0 ? (
+      {!list ? (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-16" />
+          ))}
+        </div>
+      ) : shown.length === 0 ? (
         <p className="type-body text-muted">{t('saved.empty')}</p>
       ) : (
         <ListGroup>

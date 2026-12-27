@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CalendarCheck, Check, ChevronRight, CircleCheck, FileCheck, ListChecks, Target } from 'lucide-react';
+import { CalendarCheck, Check, ChevronRight, CircleCheck, FileCheck, ListChecks } from 'lucide-react';
 import type { Dashboard, LearningProfile, TopicSummary } from '@/types';
 import { Badge, Card, ProgressBar, Segmented, Skeleton, type Tone } from '@/components/ui/Surface';
 import { passVerdict, READY_AT } from '@/components/learning/MasteryMap';
@@ -60,15 +60,14 @@ interface ReadinessPlanProps {
   topics: TopicSummary[] | null;
   learning: LearningProfile | null;
   onTopics: () => void;
-  onMistakes: () => void;
   onExam: () => void;
   onDaily: (daily: DailyId) => void;
   className?: string;
 }
 
-// What moves that number: three things, each a tap away, and the day they are
+// What moves that number: two things, each a tap away, and the day they are
 // done at the learner's pace.
-export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistakes, onExam, onDaily, className = '' }: ReadinessPlanProps) {
+export function ReadinessPlan({ dashboard, topics, learning, onTopics, onExam, onDaily, className = '' }: ReadinessPlanProps) {
   const { t, rich, lang } = useT();
   if (!dashboard || !topics) return <Skeleton className={`h-72 ${className}`} />;
 
@@ -108,14 +107,6 @@ export function ReadinessPlan({ dashboard, topics, learning, onTopics, onMistake
           progress={totalTests > 0 ? doneTests / totalTests : 0}
           done={totalTests > 0 && testsLeft === 0}
           onClick={onTopics}
-        />
-        <Factor
-          icon={Target}
-          title={t('ready.mistakes')}
-          value={due > 0 ? t('ready.mistakesDue', { n: due }) : t('home.qa.none')}
-          tone={due > 0 ? 'text-danger-text' : undefined}
-          done={due === 0 && doneTests > 0}
-          onClick={onMistakes}
         />
         <Factor
           icon={FileCheck}
@@ -185,15 +176,13 @@ function Factor({
   title,
   value,
   progress,
-  tone,
   done,
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   value: string;
-  progress?: number;
-  tone?: string;
+  progress: number;
   done: boolean;
   onClick: () => void;
 }) {
@@ -206,9 +195,9 @@ function Factor({
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-[15px] leading-5 font-medium text-ink truncate">{title}</span>
-            <span className={`type-caption font-semibold tnum shrink-0 ${tone ?? 'text-muted'}`}>{value}</span>
+            <span className="type-caption font-semibold tnum shrink-0 text-muted">{value}</span>
           </span>
-          {progress !== undefined && !done && <ProgressBar value={Math.round(progress * 100)} size="sm" className="mt-1.5" />}
+          {!done && <ProgressBar value={Math.round(progress * 100)} size="sm" className="mt-1.5" />}
         </span>
         <ChevronRight className="w-4 h-4 text-faint shrink-0" />
       </button>

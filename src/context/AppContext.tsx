@@ -64,6 +64,10 @@ interface AppContextType {
   twinsOpen: boolean;
   startTwins: () => void;
   closeTwins: () => void;
+  // The saved questions, over home.
+  savedOpen: boolean;
+  openSaved: () => void;
+  closeSaved: () => void;
 
   // Which half of the study tab is showing: topics or exam tickets.
   studyView: StudyView;
@@ -111,6 +115,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [twinsOpen, setTwinsOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -336,6 +341,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveTabState(tab);
       setPracticeRequest(null);
       setSignDrill(null);
+      // "Asosiy" on the saved questions leads back to home itself.
+      setSavedOpen(false);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
     },
     [haptic],
@@ -392,6 +399,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTwinsOpen(false);
     refresh();
   }, [refresh]);
+
+  const openSaved = useCallback(() => {
+    haptic('light');
+    setSavedOpen(true);
+    window.scrollTo({ top: 0 });
+    // Still on its way, or it failed: ask again.
+    if (!saved) loadSaved();
+  }, [haptic, saved, loadSaved]);
+
+  const closeSaved = useCallback(() => {
+    setSavedOpen(false);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const openDiagnostic = useCallback(() => {
     haptic('medium');
@@ -465,6 +485,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startSignDrill,
         closeSignDrill,
         twinsOpen,
+        savedOpen,
+        openSaved,
+        closeSaved,
         startTwins,
         closeTwins,
         needsLogin,

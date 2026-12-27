@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Bookmark, BookOpenText, Check, Copy, Play, Shuffle, Target, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, BookOpenText, Check, Play, Shuffle, Target, TriangleAlert } from 'lucide-react';
 import { useApp, StudyView } from '@/context/AppContext';
 import { TicketsView } from '@/components/screens/TicketsView';
-import { SavedView } from '@/components/screens/SavedView';
 import { SignsView } from '@/components/screens/SignsView';
 import { api } from '@/services/api';
 import { categoryMeta, groupTitle, topicSource, topicTitle, TOPIC_GROUPS } from '@/data/categories';
@@ -17,13 +16,10 @@ import type { TopicSummary, TopicTest } from '@/types';
 import { scoreTone } from '@/lib/exam';
 
 export function TopicsScreen() {
-  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy, learning, saved, startPractice, startTwins } = useApp();
+  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy, learning, startPractice } = useApp();
   const { t, lang } = useT();
   const [query, setQuery] = useState('');
   const [openCategory, setOpenCategory] = useState<string | null>(null);
-  const [savedOpen, setSavedOpen] = useState(false);
-
-  if (savedOpen && saved) return <SavedView saved={saved} onBack={() => setSavedOpen(false)} />;
 
   const open = topics?.find((t) => t.category === openCategory);
   if (open) {
@@ -104,37 +100,16 @@ export function TopicsScreen() {
         </div>
       )}
 
-      {/* Each hidden while there is nothing in it: the trap questions until
-          the server has enough answers to know the hard ones. */}
-      {!q && (!!saved?.length || !!learning?.twinPairCount || !!learning?.trapQuestionCount) && (
+      {/* Hidden until the server has enough answers to know the hard ones. */}
+      {!q && !!learning?.trapQuestionCount && (
         <ListGroup>
-          {!!saved?.length && (
-            <Row
-              leading={<IconTile icon={Bookmark} color="#2563EB" />}
-              title={t('saved.title')}
-              subtitle={t('unit.qTa', { n: saved.length })}
-              chevron
-              onClick={() => setSavedOpen(true)}
-            />
-          )}
-          {!!learning?.twinPairCount && (
-            <Row
-              leading={<IconTile icon={Copy} color="#7C3AED" />}
-              title={t('twins.title')}
-              subtitle={t('twins.subtitle')}
-              chevron
-              onClick={startTwins}
-            />
-          )}
-          {!!learning?.trapQuestionCount && (
-            <Row
-              leading={<IconTile icon={TriangleAlert} color="#D97706" />}
-              title={t('traps.title')}
-              subtitle={t('traps.subtitle')}
-              chevron
-              onClick={() => startPractice({ kind: 'traps' })}
-            />
-          )}
+          <Row
+            leading={<IconTile icon={TriangleAlert} color="#D97706" />}
+            title={t('traps.title')}
+            subtitle={t('traps.subtitle')}
+            chevron
+            onClick={() => startPractice({ kind: 'traps' })}
+          />
         </ListGroup>
       )}
 
