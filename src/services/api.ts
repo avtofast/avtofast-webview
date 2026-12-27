@@ -3,6 +3,7 @@ import type {
   Dashboard,
   DiagnosticSummary,
   ExplainerAccess,
+  GivenAnswer,
   OpenedExplainer,
   LearningProfile,
   LessonStatus,
@@ -24,6 +25,7 @@ import type {
   TutorAnswer,
   TutorTurn,
   TwinPair,
+  Unfinished,
 } from '@/types';
 import { apiLocale, type Lang } from '@/i18n/types';
 
@@ -437,7 +439,25 @@ class ApiService {
   }
 
   async startPractice(request: Exclude<PracticeRequest, { kind: 'retry' }>): Promise<PracticeSession> {
+    type Res = { id: string; questions: BackendQuestion[]; answers?: GivenAnswer[]; lesson?: LessonStatus };
+    const toSession = (res: Res): PracticeSession => ({
+      id: res.id,
+      request,
+      questions: (res.questions ?? []).map(toQuestion),
+      given: res.answers,
+      lesson: res.lesson,
+    });
+    if (request.resumeId) {
+      await this.answersSaved();
+      return toSession(await this.request<Res>(`/practice-sessions/${request.resumeId}/resume`, { method: 'POST', body: { locale: this.locale } }));
+    }
+
     const body: Record<string, unknown> = { packId: PACK_ID, locale: this.locale, questionCount: 20 };
+    // The same lesson, test or ticket left halfway goes on.
+    if (request.kind === 'lesson' || request.kind === 'topic_test' || request.kind === 'ticket') {
+      body.resume = true;
+      await this.answersSaved();
+    }
     if (request.kind === 'topic_test') {
       body.mode = 'category';
       body.category = request.category;
@@ -452,7 +472,6 @@ class ApiService {
       // The server knows which part of the day's lesson comes now.
       body.mode = 'lesson';
       delete body.questionCount;
-      await this.answersSaved();
     } else if (request.kind === 'traps') {
       body.mode = 'traps';
     } else if (request.kind === 'saved') {
@@ -474,7 +493,7 @@ class ApiService {
       if (request.category) body.category = request.category;
     }
 
-    const res = await this.request<{ id: string; questions: BackendQuestion[]; lesson?: LessonStatus }>('/practice-sessions', {
+    const res = await this.request<Res>('/practice-sessions', {
       method: 'POST',
       body,
       idempotent: true,
@@ -483,28 +502,35 @@ class ApiService {
       if (['traps', 'state', 'saved', 'mistakes'].includes(request.kind) && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
       throw err;
     });
-    return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };
+    return toSession(res);
   }
 
   // Twin questions, ten pairs at a time.
-  async startTwins(): Promise<{ id: string; pairs: TwinPair[] }> {
+  async startTwins(resumeId?: string): Promise<{ id: string; pairs: TwinPair[]; given: GivenAnswer[] }> {
     // Pairs just answered go to the back of the queue.
     await this.answersSaved();
     const res = await this.request<{
       id: string;
       questions: BackendQuestion[];
       twins?: Array<Omit<TwinPair, 'questions'> & { questions: [string, string] }>;
-    }>('/practice-sessions', {
+      answers?: GivenAnswer[];
+    }>(resumeId ? `/practice-sessions/${resumeId}/resume` : '/practice-sessions', {
       method: 'POST',
-      body: { mode: 'twins', packId: PACK_ID, locale: this.locale, questionCount: 20 },
-      idempotent: true,
+      body: resumeId ? { locale: this.locale } : { mode: 'twins', packId: PACK_ID, locale: this.locale, questionCount: 20 },
+      idempotent: !resumeId,
     });
     const byId = new Map(res.questions.map((q) => [q.id, toQuestion(q)]));
     const pairs = (res.twins ?? []).flatMap((p) => {
       const [a, b] = [byId.get(p.questions[0]), byId.get(p.questions[1])];
       return a && b ? [{ ...p, questions: [a, b] as [Question, Question] }] : [];
     });
-    return { id: res.id, pairs };
+    return { id: res.id, pairs, given: res.answers ?? [] };
+  }
+
+  // What the learner left halfway.
+  async getUnfinished(): Promise<Unfinished> {
+    await this.answersSaved();
+    return this.request<Unfinished>(`/practice-sessions/unfinished?packId=${PACK_ID}`);
   }
 
   // The placement test is a practice session in mode "diagnostic": the
@@ -613,7 +639,10 @@ class ApiService {
   }
 
   async completePractice(sessionId: string): Promise<{ answeredCount: number; correctCount: number }> {
-    return this.request(`/practice-sessions/${sessionId}/complete`, { method: 'POST', idempotent: true });
+    const sent = this.request<{ answeredCount: number; correctCount: number }>(`/practice-sessions/${sessionId}/complete`, { method: 'POST', idempotent: true });
+    // What is asked for next — the same test once more — must know it is over.
+    this.saving.add(sent);
+    return sent.finally(() => this.saving.delete(sent));
   }
 
   async createMockExam(): Promise<MockExamSession> {

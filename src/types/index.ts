@@ -153,7 +153,12 @@ export interface ExamRecord {
 // slice of the bank; mistakes and random are drawn by the server per attempt;
 // retry re-runs questions the learner just got wrong, straight away — the
 // server only offers a mistake for review a day later.
-export type PracticeRequest =
+export type PracticeRequest = PracticeKind & {
+  // The session left halfway that goes on; without it a new one begins.
+  resumeId?: string;
+};
+
+type PracticeKind =
   | { kind: 'topic_test'; category: string; testIndex: number }
   | { kind: 'mistakes'; category?: string }
   | { kind: 'random'; category?: string }
@@ -171,10 +176,38 @@ export type PracticeRequest =
   | { kind: 'saved'; first?: string }
   | { kind: 'retry'; questions: Question[] };
 
+// A session left halfway, as the server tells of it.
+export interface UnfinishedTest {
+  id: string;
+  mode: string;
+  category?: string;
+  testIndex?: number;
+  ticketNumber?: number;
+  totalQuestions: number;
+  answeredCount: number;
+  correctCount: number;
+}
+
+export interface Unfinished {
+  // The last test of any kind but a lesson, and the lesson.
+  test: UnfinishedTest | null;
+  lesson: UnfinishedTest | null;
+}
+
+export interface GivenAnswer {
+  questionId: string;
+  selectedChoiceId: string;
+  isCorrect: boolean;
+  elapsedMs: number;
+  answeredAt: string;
+}
+
 export interface PracticeSession {
   id: string;
   request: PracticeRequest;
   questions: Question[];
+  // Given before, when the session goes on from where it was left.
+  given?: GivenAnswer[];
   // A lesson only: how far it was when this part began.
   lesson?: LessonStatus;
 }

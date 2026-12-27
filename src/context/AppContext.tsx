@@ -1,10 +1,11 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Coverage, Dashboard, ExamRecord, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, SavedQuestion, TabType, Ticket, TopicSummary } from '@/types';
+import type { Coverage, Dashboard, ExamRecord, ExplainerAccess, LearningProfile, LessonStatus, PracticeRequest, SavedQuestion, TabType, Ticket, TopicSummary, Unfinished } from '@/types';
 import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
+import { resumeRequest } from '@/lib/practice';
 import { DAILY, flushPendingGoal, keepDaily, takeDeviceDaily, type DailyId } from '@/lib/goal';
 
 interface AppContextType {
@@ -25,8 +26,15 @@ interface AppContextType {
   // The practice screen is a full-screen overlay over whichever tab opened it.
   practiceRequest: PracticeRequest | null;
   startPractice: (request: PracticeRequest) => void;
-  // With how far today's lesson is, when it was one.
-  closePractice: (lesson?: LessonStatus) => void;
+  // With how far today's lesson is, when it was one, and how far the session.
+  closePractice: (left?: { lesson?: LessonStatus; test?: LeftTest }) => void;
+
+  // What was left halfway: the last test, which waits above the tab bar, and
+  // the lesson, which goes on from its own card. Null while unknown.
+  unfinished: Unfinished | null;
+  resumeTest: () => void;
+  // Ends the waiting test as it is; it is not brought up again.
+  finishTest: () => void;
 
   // What the learner knows (GET /me/learning); null until loaded. A missing
   // diagnostic means the placement test has not been taken yet.
@@ -62,8 +70,10 @@ interface AppContextType {
   closeSignDrill: () => void;
   // The twin questions exercise runs full-screen too.
   twinsOpen: boolean;
+  // The one left halfway, when that is what was opened.
+  twinsResume?: string;
   startTwins: () => void;
-  closeTwins: () => void;
+  closeTwins: (left?: LeftTest) => void;
   // The saved questions, over home.
   savedOpen: boolean;
   openSaved: () => void;
@@ -86,6 +96,15 @@ interface AppContextType {
 
   toastMessage: string | null;
   showToast: (msg: string) => void;
+}
+
+// A session as it is closed, before the server's own numbers are here.
+export interface LeftTest {
+  id: string;
+  answeredCount: number;
+  correctCount: number;
+  // Finished; otherwise it can go on.
+  over: boolean;
 }
 
 export type StudyView = 'topics' | 'tickets' | 'signs';
@@ -115,6 +134,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [twinsOpen, setTwinsOpen] = useState(false);
+  const [twinsResume, setTwinsResume] = useState<string>();
+  const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
@@ -131,6 +152,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // it comes.
   const savedSeq = useRef(0);
   const statsSeq = useRef(0);
+  const unfinishedSeq = useRef(0);
   const loadStats = useCallback(() => {
     const seq = ++statsSeq.current;
     Promise.all([api.getCoverage(), api.getExams()])
@@ -150,6 +172,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const clearStats = useCallback(() => {
     statsSeq.current++;
     savedSeq.current++;
+    unfinishedSeq.current++;
+    setUnfinished(null);
     setSavedList(null);
     setCoverage(null);
     setExams(null);
@@ -166,9 +190,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => console.warn('API: saved questions failed', err));
   }, []);
 
+  const loadUnfinished = useCallback(() => {
+    const seq = ++unfinishedSeq.current;
+    api
+      .getUnfinished()
+      .then((u) => {
+        if (seq === unfinishedSeq.current) setUnfinished(u);
+      })
+      .catch((err) => console.warn('API: unfinished tests failed', err));
+  }, []);
+
   const refresh = useCallback(async () => {
     loadAccess();
     loadSaved();
+    loadUnfinished();
     try {
       const [d, t, k] = await Promise.all([api.getDashboard(), api.getTopics(), api.getTickets()]);
       setDashboard(d);
@@ -185,7 +220,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .getLearning()
       .then(setLearning)
       .catch((err) => console.warn('API: learning profile failed', err));
-  }, [loadAccess, loadSaved]);
+  }, [loadAccess, loadSaved, loadUnfinished]);
 
   useEffect(() => {
     try {
@@ -369,13 +404,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [haptic, loadAccess],
   );
 
-  const closePractice = useCallback((lesson?: LessonStatus) => {
+  // The one just closed, on the screen at once; the server's word follows.
+  const noteLeft = useCallback((left: LeftTest | undefined, kind: keyof Unfinished) => {
+    if (!left) return;
+    setUnfinished((u) => {
+      const was = u?.[kind];
+      if (!was) return u;
+      // A new one that has an answer has ended the one left before it.
+      if (was.id !== left.id) return left.answeredCount > 0 ? { ...u, [kind]: null } : u;
+      return { ...u, [kind]: left.over ? null : { ...was, answeredCount: left.answeredCount, correctCount: left.correctCount } };
+    });
+  }, []);
+
+  const closePractice = useCallback(({ lesson, test }: { lesson?: LessonStatus; test?: LeftTest } = {}) => {
     setPracticeRequest(null);
+    noteLeft(test, lesson ? 'lesson' : 'test');
     // On the screen at once; the server's numbers follow.
     if (lesson) setDashboard((d) => d && { ...d, lesson: { ...d.lesson, answered: lesson.answered } });
     // Scores and coverage changed: the topic list and home stats should show it.
     refresh();
-  }, [refresh]);
+  }, [refresh, noteLeft]);
+
+  const waiting = unfinished?.test;
+  const resumeTest = useCallback(() => {
+    if (!waiting) return;
+    if (waiting.mode === 'twins') {
+      haptic('medium');
+      setTwinsResume(waiting.id);
+      setTwinsOpen(true);
+    } else startPractice(resumeRequest(waiting));
+  }, [waiting, haptic, startPractice]);
+
+  const finishTest = useCallback(() => {
+    if (!waiting) return;
+    haptic('light');
+    // An answer still on its way would bring it back.
+    unfinishedSeq.current++;
+    setUnfinished((u) => u && { ...u, test: null });
+    api
+      .completePractice(waiting.id)
+      .then(() => {
+        showToast(t('resume.finished', { correct: waiting.correctCount, n: waiting.answeredCount }));
+        refresh();
+      })
+      .catch((err) => {
+        console.warn('test not finished', err);
+        showToast(t('resume.finishFailed'));
+        loadUnfinished();
+      });
+  }, [waiting, haptic, showToast, t, refresh, loadUnfinished]);
 
   const openPremium = useCallback(() => setPremiumOpen(true), []);
   const closePremium = useCallback(() => setPremiumOpen(false), []);
@@ -392,13 +469,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const startTwins = useCallback(() => {
     haptic('medium');
+    setTwinsResume(undefined);
     setTwinsOpen(true);
   }, [haptic]);
 
-  const closeTwins = useCallback(() => {
+  const closeTwins = useCallback((left?: LeftTest) => {
     setTwinsOpen(false);
+    noteLeft(left, 'test');
     refresh();
-  }, [refresh]);
+  }, [refresh, noteLeft]);
 
   const openSaved = useCallback(() => {
     haptic('light');
@@ -485,6 +564,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startSignDrill,
         closeSignDrill,
         twinsOpen,
+        twinsResume,
+        unfinished,
+        resumeTest,
+        finishTest,
         savedOpen,
         openSaved,
         closeSaved,

@@ -25,6 +25,7 @@ import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUEST
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
 import { studyMinutes } from '@/lib/goal';
 import { lessonParts } from '@/lib/lesson';
+import { sessionTitle } from '@/lib/practice';
 import type { LessonStatus, OpenedExplainer, PracticeRequest, PracticeSession, Question } from '@/types';
 import { EXAM_PASS_RATIO, examPassRule, scoreTone } from '@/lib/exam';
 import { useT, type Lang, type TFunction } from '@/i18n';
@@ -56,40 +57,11 @@ interface RepeatRound {
   answers: Record<string, AnswerRecord>;
 }
 
-function sessionTitle(request: PracticeRequest, t: TFunction, lang: Lang, lesson: LessonStatus | undefined, finished: boolean): { title: string; subtitle: string } {
-  const topicOrAll = (category?: string) => (category ? categoryMeta(category, lang).title : t('practice.allTopics'));
-  if (request.kind === 'topic_test') {
-    return { title: categoryMeta(request.category, lang).title, subtitle: t('unit.test', { n: request.testIndex }) };
-  }
-  if (request.kind === 'sign') {
-    return { title: t('practice.signTitle', { code: request.code }), subtitle: request.title };
-  }
-  if (request.kind === 'ticket') {
-    return { title: t('practice.ticketTitle', { n: request.ticketNumber }), subtitle: t('practice.ticketsSubtitle') };
-  }
-  if (request.kind === 'retry') {
-    return { title: t('practice.retryTitle'), subtitle: t('unit.qTa', { n: request.questions.length }) };
-  }
-  if (request.kind === 'lesson' && lesson) {
-    const { current, total } = lessonParts(lesson);
-    return { title: t('practice.lessonTitle'), subtitle: finished ? t('lesson.partOf', { n: current, total }) : t('lesson.part', { n: current }) };
-  }
-  if (request.kind === 'lesson') {
-    return { title: t('practice.lessonTitle'), subtitle: t('practice.lessonSubtitle') };
-  }
-  if (request.kind === 'traps') {
-    return { title: t('traps.title'), subtitle: t('traps.session') };
-  }
-  if (request.kind === 'state') {
-    return { title: t(`stats.session.${request.state}`), subtitle: topicOrAll(request.category) };
-  }
-  if (request.kind === 'saved') {
-    return { title: t('saved.title'), subtitle: t('practice.allTopics') };
-  }
-  if (request.kind === 'mistakes') {
-    return { title: t('practice.mistakesTitle'), subtitle: topicOrAll(request.category) };
-  }
-  return { title: t('practice.randomTitle'), subtitle: topicOrAll(request.category) };
+// Today's lesson with the answers given in this part of it. Those given before
+// it was left are in the server's count already.
+function lessonNow(session: PracticeSession, answered: number): LessonStatus {
+  const lesson = session.lesson!;
+  return { ...lesson, answered: lesson.answered + answered - (session.given?.length ?? 0) };
 }
 
 export function PracticeScreen() {
@@ -98,7 +70,7 @@ export function PracticeScreen() {
   const { t, rich, lang } = useT();
 
   const [session, setSession] = useState<PracticeSession | null>(null);
-  const [loadError, setLoadError] = useState<'empty' | 'failed' | null>(null);
+  const [loadError, setLoadError] = useState<'empty' | 'failed' | 'gone' | null>(null);
   const [current, setCurrent] = useState(0);
   const [firstAnswers, setAnswers] = useState<Record<string, AnswerRecord>>({});
   const [repeat, setRepeat] = useState<RepeatRound | null>(null);
@@ -153,10 +125,34 @@ export function PracticeScreen() {
         return;
       }
       setSession(s);
+      if (s.given?.length) {
+        // Left halfway: what was answered is there, and the next question
+        // after the last one answered is open.
+        const byId = new Map(s.questions.map((q) => [q.id, q]));
+        const given = s.given.filter((a) => byId.has(a.questionId));
+        setAnswers(
+          Object.fromEntries(
+            given.map((a) => {
+              const q = byId.get(a.questionId)!;
+              const at = Date.parse(a.answeredAt);
+              return [
+                a.questionId,
+                { choiceId: a.selectedChoiceId, at, ms: a.elapsedMs, isCorrect: a.isCorrect, correctChoiceId: q.correctOptionId, explanation: q.explanation, reference: q.reference },
+              ];
+            }),
+          ),
+        );
+        const last = given.reduce((x, y) => (Date.parse(y.answeredAt) >= Date.parse(x.answeredAt) ? y : x), given[0]);
+        const from = s.questions.findIndex((q) => q.id === last?.questionId) + 1;
+        const done = new Set(given.map((a) => a.questionId));
+        const open = (q: Question) => !done.has(q.id);
+        const next = s.questions.findIndex((q, i) => i >= from && open(q));
+        setCurrent(Math.max(0, next >= 0 ? next : s.questions.findIndex(open)));
+      }
     } catch (err) {
       if (seq !== loadSeq.current) return;
       console.warn('practice: start failed', err);
-      setLoadError('failed');
+      setLoadError(request.resumeId && err instanceof ApiError && err.status === 404 ? 'gone' : 'failed');
     }
   }, []);
 
@@ -322,9 +318,17 @@ export function PracticeScreen() {
 
   const close = useCallback(() => {
     cancelAutoNext();
-    markCompleted();
-    closePractice(session?.lesson && { ...session.lesson, answered: session.lesson.answered + Object.keys(firstAnswers).length });
-  }, [markCompleted, closePractice, session, firstAnswers]);
+    const given = Object.values(firstAnswers);
+    // Left halfway, it stays open to go on with; otherwise it is over.
+    const halfway = given.length < questions.length && !finished && !reviewing;
+    if (!halfway) markCompleted();
+    closePractice({
+      lesson: session?.lesson && lessonNow(session, given.length),
+      test: session?.id
+        ? { id: session.id, answeredCount: given.length, correctCount: given.filter((a) => a.isCorrect).length, over: !halfway || completed.current }
+        : undefined,
+    });
+  }, [markCompleted, closePractice, session, firstAnswers, questions.length, finished, reviewing]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -547,7 +551,7 @@ export function PracticeScreen() {
               <span className="w-14 h-14 rounded-full bg-warning-tint text-warning-text flex items-center justify-center">
                 <TriangleAlert className="w-7 h-7" />
               </span>
-              <p className="type-body text-body max-w-xs">{loadError === 'failed' ? t('practice.loadError') : practiceRequest.kind === 'mistakes' ? t('home.qa.noMistakesToast') : t('practice.empty')}</p>
+              <p className="type-body text-body max-w-xs">{loadError === 'failed' ? t('practice.loadError') : loadError === 'gone' ? t('resume.gone') : practiceRequest.kind === 'mistakes' ? t('home.qa.noMistakesToast') : t('practice.empty')}</p>
               <div className="flex gap-2">
                 <Button variant={loadError === 'failed' ? 'secondary' : 'primary'} size="md" onClick={close}>
                   {t('common.close')}
@@ -572,14 +576,21 @@ export function PracticeScreen() {
               questions={questions}
               answers={answers}
               repeated={repeated}
-              lesson={lesson && { ...lesson, answered: lesson.answered + answeredCount }}
+              lesson={lesson && lessonNow(session, answeredCount)}
               onReview={(i) => {
                 setReviewing(true);
                 setFinished(false);
                 setCurrent(i);
               }}
-              // Mistakes answered here are not due any more: "again" is these same ones.
-              onRetry={() => startPractice(practiceRequest.kind === 'mistakes' ? { kind: 'retry', questions } : { ...practiceRequest })}
+              // Mistakes answered here are not due any more, and which sign it was
+              // is not known after going on: "again" is these same ones.
+              onRetry={() =>
+                startPractice(
+                  practiceRequest.kind === 'mistakes' || (practiceRequest.kind === 'sign' && !practiceRequest.code)
+                    ? { kind: 'retry', questions }
+                    : { ...practiceRequest, resumeId: undefined },
+                )
+              }
               onMistakes={
                 wrongCount > 0 && !repeated
                   ? () => startPractice({ kind: 'retry', questions: questions.filter((q) => answers[q.id] && !answers[q.id].isCorrect) })

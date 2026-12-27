@@ -19,7 +19,7 @@ import { HomeTour } from '@/components/onboarding/HomeTour';
 import { SnowPlay } from '@/components/winter/SnowPlay';
 import { MasteryMap } from '@/components/learning/MasteryMap';
 import { SavedView } from '@/components/screens/SavedView';
-import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary } from '@/types';
+import type { Dashboard, LearningProfile, PracticeRequest, TopicSummary, UnfinishedTest } from '@/types';
 
 interface NextStep {
   eyebrow: string;
@@ -101,7 +101,7 @@ function pickNextStep(dashboard: Dashboard | null, topics: TopicSummary[] | null
 
 // With the learning engine: no placement test yet → take it; otherwise the
 // day's lesson, which already carries the due reviews and weakest topics.
-function learningStep(learning: LearningProfile | null, dashboard: Dashboard | null, t: TFunction, lang: Lang): NextStep | null {
+function learningStep(learning: LearningProfile | null, dashboard: Dashboard | null, halfway: UnfinishedTest | null | undefined, t: TFunction, lang: Lang): NextStep | null {
   if (!learning) return null;
   if (!learning.diagnostic) {
     return {
@@ -130,6 +130,19 @@ function learningStep(learning: LearningProfile | null, dashboard: Dashboard | n
     parts: long ? parts : undefined,
     time: !long ? undefined : lesson.target === DAILY[2].questions ? t('goal.daily.60') : t('unit.min', { n: studyMinutes(lesson.target) }),
   };
+  // Left halfway, today or before: the same questions go on.
+  if (halfway) {
+    const left = halfway.totalQuestions - halfway.answeredCount;
+    return {
+      ...step,
+      tone: 'brand',
+      title: t('lesson.left', { n: long && !parts.done ? parts.left : left }),
+      description: t('lesson.halfway', { n: halfway.answeredCount }),
+      meta: [t('unit.q', { n: left }), t('unit.minApprox', { n: studyMinutes(left) })],
+      parts: long && !parts.done ? { ...parts, next: left } : undefined,
+      cta: long && !parts.done ? t('lesson.continue', { n: parts.current }) : t('common.continue'),
+    };
+  }
   if (parts.done) {
     return {
       ...step,
@@ -181,6 +194,7 @@ export function HomeScreen() {
     tickets,
     saved,
     savedOpen,
+    unfinished,
     openSaved,
     closeSaved,
     loadError,
@@ -191,7 +205,7 @@ export function HomeScreen() {
   const { t, lang } = useT();
   const signStats = useSignDrillStats();
   const hour = useLocalHour();
-  const next = learningStep(learning, dashboard, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
+  const next = learningStep(learning, dashboard, unfinished?.lesson, t, lang) ?? pickNextStep(dashboard, topics, t, lang);
   const mapped = learning && learning.groups.some((g) => g.answered > 0);
 
   const studied = (topics ?? []).filter((t) => t.questionCount > 0);

@@ -135,6 +135,7 @@ export const uz = {
   'lesson.nextPart': 'Keyingi qism taxminan {min} daqiqa.',
   'lesson.partLeft': 'Shu qismda {n} ta savol javobsiz qoldi.',
   'lesson.doneText': "Barcha qismlarni tugatdingiz. Ertaga yangi dars tayyor bo'ladi.",
+  'lesson.halfway': "{n} ta savolga javob bergansiz. To'xtagan joyingizdan davom etasiz.",
   'lesson.later': 'Keyinroq davom etaman',
   'home.qa.mistakes': 'Xatolarim',
   // Short, for a tile; the exercise itself is 'twins.title'
@@ -206,8 +207,14 @@ export const uz = {
 
   // --- Practice ---
   'practice.signTitle': '{code} belgisi',
+  'practice.signsTitle': "Belgi bo'yicha savollar",
   'practice.ticketTitle': '{n}-bilet',
   'practice.ticketsSubtitle': 'Imtihon biletlari',
+  'resume.aria': 'Tugallanmagan test',
+  'resume.finish': 'Testni yakunlash',
+  'resume.finished': "Test yakunlandi: {n} tadan {correct} tasi to'g'ri",
+  'resume.finishFailed': "Test yakunlanmadi. Internetni tekshirib, qayta urinib ko'ring.",
+  'resume.gone': 'Bu test allaqachon yakunlangan.',
   'practice.retryTitle': 'Xatolarni qayta ishlash',
   'practice.lessonTitle': 'Bugungi dars',
   'practice.lessonSubtitle': 'Takrorlash va zaif mavzular',

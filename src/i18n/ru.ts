@@ -150,6 +150,7 @@ export const ru: Record<MessageKey, Entry> = {
   'lesson.nextPart': 'Следующая часть займёт около {min} мин.',
   'lesson.partLeft': p('В этой части остался {n} вопрос без ответа.', 'В этой части осталось {n} вопроса без ответа.', 'В этой части осталось {n} вопросов без ответа.'),
   'lesson.doneText': 'Все части пройдены. Завтра будет готово новое занятие.',
+  'lesson.halfway': p('Вы ответили на {n} вопрос. Продолжите с того же места.', 'Вы ответили на {n} вопроса. Продолжите с того же места.', 'Вы ответили на {n} вопросов. Продолжите с того же места.'),
   'lesson.later': 'Продолжу позже',
   'home.qa.mistakes': 'Мои ошибки',
   'home.qa.twins': 'Близнецы',
@@ -218,8 +219,14 @@ export const ru: Record<MessageKey, Entry> = {
 
   // --- Practice ---
   'practice.signTitle': 'Знак {code}',
+  'practice.signsTitle': 'Вопросы о знаке',
   'practice.ticketTitle': 'Билет {n}',
   'practice.ticketsSubtitle': 'Экзаменационные билеты',
+  'resume.aria': 'Незаконченный тест',
+  'resume.finish': 'Завершить тест',
+  'resume.finished': 'Тест завершён: верно {correct} из {n}',
+  'resume.finishFailed': 'Не удалось завершить тест. Проверьте интернет и попробуйте ещё раз.',
+  'resume.gone': 'Этот тест уже завершён.',
   'practice.retryTitle': 'Повтор ошибок',
   'practice.lessonTitle': 'Занятие на сегодня',
   'practice.lessonSubtitle': 'Повторение и слабые темы',

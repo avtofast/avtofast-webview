@@ -5,6 +5,7 @@ import { useApp } from '@/context/AppContext';
 import { DeviceWrapper } from '@/components/common/DeviceWrapper';
 import { Header } from '@/components/common/Header';
 import { BottomNavigation } from '@/components/common/BottomNavigation';
+import { ResumeBar } from '@/components/common/ResumeBar';
 import { Toast } from '@/components/common/Toast';
 import { HomeScreen } from '@/components/screens/HomeScreen';
 import { TopicsScreen } from '@/components/screens/TopicsScreen';
@@ -62,7 +63,12 @@ export default function Page() {
 
       {diagnosticOpen && !practiceRequest && <DiagnosticScreen />}
 
-      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && <BottomNavigation />}
+      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && (
+        <>
+          <ResumeBar />
+          <BottomNavigation />
+        </>
+      )}
 
       <PremiumSheet />
     </DeviceWrapper>

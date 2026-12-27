@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Lightbulb, RotateCcw, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import { useT } from '@/i18n';
 import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { OptionButton, OptionList, OptionState } from '@/components/test/OptionButton';
@@ -22,7 +22,7 @@ type Answers = Record<string, string>;
 // other, then what tells them apart. The first comes without a hint, the
 // second with the telling words marked, so the eye learns where to look.
 export function TwinsScreen() {
-  const { twinsOpen, closeTwins } = useApp();
+  const { twinsOpen, twinsResume, closeTwins } = useApp();
   const { haptic } = useTelegram();
   const { t } = useT();
 
@@ -35,6 +35,8 @@ export function TwinsScreen() {
   const session = useRef('');
   const shownAt = useRef(0);
   const answered = useRef(false);
+  // The session left halfway to begin with; after it come new ones.
+  const resumeId = useRef(twinsResume);
   const scroller = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
@@ -46,13 +48,24 @@ export function TwinsScreen() {
     setDone(false);
     answered.current = false;
     try {
-      const s = await api.startTwins();
+      const s = await api.startTwins(resumeId.current);
       if (s.pairs.length === 0) throw new Error('empty');
       session.current = s.id;
+      resumeId.current = undefined;
+      const given = Object.fromEntries(s.given.map((a) => [a.questionId, a.selectedChoiceId]));
+      const at = s.pairs.findIndex((p) => p.questions.some((q) => !given[q.id]));
+      if (s.given.length > 0 && at >= 0) {
+        answered.current = true;
+        setAnswers(given);
+        setIndex(at);
+        setStep(given[s.pairs[at].questions[0].id] ? 1 : 0);
+      }
       shownAt.current = Date.now();
       setPairs(s.pairs);
     } catch (err) {
       console.warn('twins: start failed', err);
+      // Finished on another device: the next try begins a new one.
+      if (err instanceof ApiError && err.status === 404) resumeId.current = undefined;
       setFailed(true);
     }
   }, []);
@@ -70,9 +83,16 @@ export function TwinsScreen() {
   }, []);
 
   const close = useCallback(() => {
-    complete();
-    closeTwins();
-  }, [complete, closeTwins]);
+    const given = (pairs ?? []).flatMap((p) => p.questions).filter((q) => answers[q.id]);
+    const halfway = !done && given.length < (pairs?.length ?? 0) * 2;
+    // Left halfway, it stays open to go on with.
+    if (!halfway) complete();
+    closeTwins(
+      session.current && pairs
+        ? { id: session.current, answeredCount: given.length, correctCount: given.filter((q) => answers[q.id] === q.correctOptionId).length, over: !halfway }
+        : undefined,
+    );
+  }, [complete, closeTwins, pairs, answers, done]);
 
   const pair = pairs?.[index];
   const question = pair && step !== 'compare' ? pair.questions[step] : undefined;
