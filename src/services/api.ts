@@ -465,8 +465,10 @@ class ApiService {
       if (request.category) body.category = request.category;
       await this.answersSaved();
     } else if (request.kind === 'mistakes') {
+      // As many as are due, never filled up with others.
       body.mode = 'mistake_review';
       if (request.category) body.category = request.category;
+      await this.answersSaved();
     } else {
       body.mode = 'adaptive';
       if (request.category) body.category = request.category;
@@ -478,7 +480,7 @@ class ApiService {
       idempotent: true,
     }).catch((err) => {
       // None left for now is an empty set, not a failure.
-      if (['traps', 'state', 'saved'].includes(request.kind) && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
+      if (['traps', 'state', 'saved', 'mistakes'].includes(request.kind) && err instanceof ApiError && err.status === 404) return { id: '', questions: [], lesson: undefined };
       throw err;
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };

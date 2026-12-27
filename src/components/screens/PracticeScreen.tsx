@@ -547,14 +547,16 @@ export function PracticeScreen() {
               <span className="w-14 h-14 rounded-full bg-warning-tint text-warning-text flex items-center justify-center">
                 <TriangleAlert className="w-7 h-7" />
               </span>
-              <p className="type-body text-body max-w-xs">{loadError === 'empty' ? t('practice.empty') : t('practice.loadError')}</p>
+              <p className="type-body text-body max-w-xs">{loadError === 'failed' ? t('practice.loadError') : practiceRequest.kind === 'mistakes' ? t('home.qa.noMistakesToast') : t('practice.empty')}</p>
               <div className="flex gap-2">
-                <Button variant="secondary" size="md" onClick={close}>
+                <Button variant={loadError === 'failed' ? 'secondary' : 'primary'} size="md" onClick={close}>
                   {t('common.close')}
                 </Button>
-                <Button size="md" onClick={() => load(practiceRequest)}>
-                  {t('common.retry')}
-                </Button>
+                {loadError === 'failed' && (
+                  <Button size="md" onClick={() => load(practiceRequest)}>
+                    {t('common.retry')}
+                  </Button>
+                )}
               </div>
             </div>
           ) : !session ? (
@@ -576,7 +578,8 @@ export function PracticeScreen() {
                 setFinished(false);
                 setCurrent(i);
               }}
-              onRetry={() => startPractice({ ...practiceRequest })}
+              // Mistakes answered here are not due any more: "again" is these same ones.
+              onRetry={() => startPractice(practiceRequest.kind === 'mistakes' ? { kind: 'retry', questions } : { ...practiceRequest })}
               onMistakes={
                 wrongCount > 0 && !repeated
                   ? () => startPractice({ kind: 'retry', questions: questions.filter((q) => answers[q.id] && !answers[q.id].isCorrect) })
