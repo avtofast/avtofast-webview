@@ -323,6 +323,19 @@ export interface LearningProfile {
   // Trap questions ready for this learner. 0 until enough learners have
   // answered to know which questions are hard; missing on an older server.
   trapQuestionCount?: number;
+  // Pairs of twin questions there are; missing on an older server.
+  twinPairCount?: number;
+}
+
+// Two questions that look alike and have different answers.
+export interface TwinPair {
+  questions: [Question, Question];
+  // The same picture on both: side by side, once is enough.
+  samePicture: boolean;
+  // The words that tell them apart, as in each question's text; empty when
+  // only the pictures differ.
+  marks: [string, string];
+  note: string;
 }
 
 // Whether this learner can open the audio and video explanations.

@@ -23,6 +23,7 @@ import type {
   TopicTest,
   TutorAnswer,
   TutorTurn,
+  TwinPair,
 } from '@/types';
 import { apiLocale, type Lang } from '@/i18n/types';
 
@@ -481,6 +482,27 @@ class ApiService {
       throw err;
     });
     return { id: res.id, request, questions: (res.questions ?? []).map(toQuestion), lesson: res.lesson };
+  }
+
+  // Twin questions, ten pairs at a time.
+  async startTwins(): Promise<{ id: string; pairs: TwinPair[] }> {
+    // Pairs just answered go to the back of the queue.
+    await this.answersSaved();
+    const res = await this.request<{
+      id: string;
+      questions: BackendQuestion[];
+      twins?: Array<Omit<TwinPair, 'questions'> & { questions: [string, string] }>;
+    }>('/practice-sessions', {
+      method: 'POST',
+      body: { mode: 'twins', packId: PACK_ID, locale: this.locale, questionCount: 20 },
+      idempotent: true,
+    });
+    const byId = new Map(res.questions.map((q) => [q.id, toQuestion(q)]));
+    const pairs = (res.twins ?? []).flatMap((p) => {
+      const [a, b] = [byId.get(p.questions[0]), byId.get(p.questions[1])];
+      return a && b ? [{ ...p, questions: [a, b] as [Question, Question] }] : [];
+    });
+    return { id: res.id, pairs };
   }
 
   // The placement test is a practice session in mode "diagnostic": the

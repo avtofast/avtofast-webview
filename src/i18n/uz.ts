@@ -451,6 +451,25 @@ export const uz = {
   'saved.start': '{n} ta savolni ishlash',
   'saved.empty': "Hali saqlangan savol yo'q. Testda savol yonidagi xatcho'pni bosing.",
 
+  // --- Twin questions ---
+  'twins.title': 'Egizak savollar',
+  'twins.subtitle': "O'xshash savollarni farqlashni o'rganing",
+  'twins.pairOf': '{n} / {total}-juftlik',
+  'twins.first': 'Birinchi savol',
+  'twins.second': 'Egizagi',
+  'twins.toTwin': "Egizagiga o'tish",
+  'twins.toCompare': "Farqini ko'rish",
+  'twins.nextPair': 'Keyingi juftlik',
+  'twins.toResult': "Natijani ko'rish",
+  'twins.difference': 'Farqi nimada',
+  'twins.yours': 'Sizning javobingiz',
+  'twins.resultLabel': 'Farqlangan juftliklar',
+  'twins.resultAll': "Hamma juftlikda ikkala savolga ham to'g'ri javob berdingiz.",
+  'twins.resultSome': 'Adashgan juftliklaringiz keyingi safar birinchi keladi.',
+  'twins.missed': 'Adashgan juftliklar',
+  'twins.more': 'Yana juftliklar',
+  'twins.loadError': "Savollarni yuklab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
+
   // --- Statistics ---
   'stats.title': 'Statistika',
   'stats.loadError': "Statistikani yuklab bo'lmadi.",

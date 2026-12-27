@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Bookmark, BookOpenText, Check, Play, Shuffle, Target, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpenText, Check, Copy, Play, Shuffle, Target, TriangleAlert } from 'lucide-react';
 import { useApp, StudyView } from '@/context/AppContext';
 import { TicketsView } from '@/components/screens/TicketsView';
 import { SavedView } from '@/components/screens/SavedView';
@@ -17,7 +17,7 @@ import type { TopicSummary, TopicTest } from '@/types';
 import { scoreTone } from '@/lib/exam';
 
 export function TopicsScreen() {
-  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy, learning, saved, startPractice } = useApp();
+  const { topics, tickets, loadError, refresh, practiceRequest, studyView, openStudy, learning, saved, startPractice, startTwins } = useApp();
   const { t, lang } = useT();
   const [query, setQuery] = useState('');
   const [openCategory, setOpenCategory] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function TopicsScreen() {
 
       {/* Each hidden while there is nothing in it: the trap questions until
           the server has enough answers to know the hard ones. */}
-      {!q && (!!saved?.length || !!learning?.trapQuestionCount) && (
+      {!q && (!!saved?.length || !!learning?.twinPairCount || !!learning?.trapQuestionCount) && (
         <ListGroup>
           {!!saved?.length && (
             <Row
@@ -115,6 +115,15 @@ export function TopicsScreen() {
               subtitle={t('unit.qTa', { n: saved.length })}
               chevron
               onClick={() => setSavedOpen(true)}
+            />
+          )}
+          {!!learning?.twinPairCount && (
+            <Row
+              leading={<IconTile icon={Copy} color="#7C3AED" />}
+              title={t('twins.title')}
+              subtitle={t('twins.subtitle')}
+              chevron
+              onClick={startTwins}
             />
           )}
           {!!learning?.trapQuestionCount && (

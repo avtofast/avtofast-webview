@@ -15,6 +15,9 @@ interface QuestionMediaViewerProps {
   explainerOpen?: boolean;
   // The film has played to its end and there is a picture to go back to.
   onExplainerEnd?: () => void;
+  // A thumbnail: the zoom sign would cover what the picture shows. It still
+  // opens full screen.
+  small?: boolean;
 }
 
 export function QuestionMediaViewer({
@@ -22,6 +25,7 @@ export function QuestionMediaViewer({
   explainerUrl,
   explainerOpen = false,
   onExplainerEnd,
+  small = false,
 }: QuestionMediaViewerProps) {
   const image = resolveMediaUrl(imageUrl);
   const { t } = useT();
@@ -69,9 +73,11 @@ export function QuestionMediaViewer({
             className="w-full h-[var(--media-h,auto)] md:h-auto md:max-h-[calc(100dvh-15rem)] object-contain"
           />
           {/* Top corner: the bottom one carries the picture's watermark. */}
-          <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur">
-            <ZoomIn className="w-4 h-4" />
-          </span>
+          {!small && (
+            <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur">
+              <ZoomIn className="w-4 h-4" />
+            </span>
+          )}
         </button>
       ) : image ? (
         <div className="w-full py-8 rounded-card bg-surface-2 text-center type-caption text-muted">{t('media.failed')}</div>

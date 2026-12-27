@@ -60,6 +60,10 @@ interface AppContextType {
   signDrill: { group?: string } | null;
   startSignDrill: (group?: string) => void;
   closeSignDrill: () => void;
+  // The twin questions exercise runs full-screen too.
+  twinsOpen: boolean;
+  startTwins: () => void;
+  closeTwins: () => void;
 
   // Which half of the study tab is showing: topics or exam tickets.
   studyView: StudyView;
@@ -106,6 +110,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [explainerAccess, setExplainerAccess] = useState<ExplainerAccess | null>(null);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const [twinsOpen, setTwinsOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -378,6 +383,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const closeSignDrill = useCallback(() => setSignDrill(null), []);
 
+  const startTwins = useCallback(() => {
+    haptic('medium');
+    setTwinsOpen(true);
+  }, [haptic]);
+
+  const closeTwins = useCallback(() => {
+    setTwinsOpen(false);
+    refresh();
+  }, [refresh]);
+
   const openDiagnostic = useCallback(() => {
     haptic('medium');
     setPracticeRequest(null);
@@ -449,6 +464,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         signDrill,
         startSignDrill,
         closeSignDrill,
+        twinsOpen,
+        startTwins,
+        closeTwins,
         needsLogin,
         session,
         completeLogin,

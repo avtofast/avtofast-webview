@@ -492,6 +492,25 @@ export const ru: Record<MessageKey, Entry> = {
   'saved.start': p('Решить {n} вопрос', 'Решить {n} вопроса', 'Решить {n} вопросов'),
   'saved.empty': 'Пока ничего не сохранено. Нажмите на закладку рядом с вопросом в тесте.',
 
+  // --- Twin questions ---
+  'twins.title': 'Вопросы-близнецы',
+  'twins.subtitle': 'Научитесь различать похожие вопросы',
+  'twins.pairOf': 'Пара {n} из {total}',
+  'twins.first': 'Первый вопрос',
+  'twins.second': 'Его близнец',
+  'twins.toTwin': 'К близнецу',
+  'twins.toCompare': 'Посмотреть разницу',
+  'twins.nextPair': 'Следующая пара',
+  'twins.toResult': 'К результату',
+  'twins.difference': 'В чём разница',
+  'twins.yours': 'Ваш ответ',
+  'twins.resultLabel': 'Различили пар',
+  'twins.resultAll': 'Во всех парах вы ответили верно на оба вопроса.',
+  'twins.resultSome': 'Пары с ошибкой в следующий раз придут первыми.',
+  'twins.missed': 'Пары с ошибкой',
+  'twins.more': 'Ещё пары',
+  'twins.loadError': 'Не удалось загрузить вопросы. Проверьте интернет и попробуйте ещё раз.',
+
   // --- Statistics ---
   'stats.title': 'Статистика',
   'stats.loadError': 'Не удалось загрузить статистику.',
