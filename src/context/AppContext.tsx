@@ -80,6 +80,9 @@ interface AppContextType {
   numbersOpen: boolean;
   openNumbers: () => void;
   closeNumbers: () => void;
+  helpOpen: boolean;
+  openHelp: () => void;
+  closeHelp: () => void;
   openSaved: () => void;
   closeSaved: () => void;
 
@@ -142,6 +145,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
   const [numbersOpen, setNumbersOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [session, setSession] = useState<SessionKind | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -381,9 +385,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveTabState(tab);
       setPracticeRequest(null);
       setSignDrill(null);
-      // "Asosiy" on the saved questions or the numbers leads back to home itself.
+      // "Asosiy" on the saved questions or the numbers leads back to home
+      // itself, "Profil" on the help page to the profile.
       setSavedOpen(false);
       setNumbersOpen(false);
+      setHelpOpen(false);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
     },
     [haptic],
@@ -509,6 +515,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
 
+  const openHelp = useCallback(() => {
+    haptic('light');
+    setHelpOpen(true);
+  }, [haptic]);
+
+  const closeHelp = useCallback(() => {
+    setHelpOpen(false);
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const openDiagnostic = useCallback(() => {
     haptic('medium');
     setPracticeRequest(null);
@@ -589,6 +605,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         numbersOpen,
         openNumbers,
         closeNumbers,
+        helpOpen,
+        openHelp,
+        closeHelp,
         openSaved,
         closeSaved,
         startTwins,

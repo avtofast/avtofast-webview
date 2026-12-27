@@ -7,20 +7,13 @@ import { Button } from '@/components/ui/Button';
 import { Badge, ListGroup, Skeleton } from '@/components/ui/Surface';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
+import { openTelegramLink } from '@/lib/telegramLink';
 import { api } from '@/services/api';
 import { useT } from '@/i18n';
 import type { PlanOffer } from '@/types';
 
 const money = (n: number) => Math.round(n).toLocaleString('ru-RU');
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU');
-
-// Telegram opens its own links without leaving for a browser.
-function openBot(url: string, isTelegram: boolean) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tg = isTelegram ? (window as any).Telegram?.WebApp : undefined;
-  if (tg?.openTelegramLink) tg.openTelegramLink(url);
-  else window.open(url, '_blank', 'noopener');
-}
 
 // What Premium is, what it costs and the way to buy it, over the screen that
 // led here. The bot sells it: it hands out the card, takes the receipt, and
@@ -94,7 +87,7 @@ export function PremiumSheet() {
               onClick={() => {
                 haptic('medium');
                 wentToBot.current = true;
-                openBot(`${payUrl}_${plan.code}`, isTelegram);
+                openTelegramLink(`${payUrl}_${plan.code}`, isTelegram);
               }}
             >
               {t('premium.payBot')}

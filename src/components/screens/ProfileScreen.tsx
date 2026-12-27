@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Brain, Check, CircleCheck, Compass, Crown, Flame, Languages, LogOut, Moon, Send, Snowflake, Star, Target, Trophy, User } from 'lucide-react';
+import { Brain, Check, CircleCheck, CircleQuestionMark, Compass, Crown, Flame, Languages, LogOut, Moon, Send, Snowflake, Star, Target, Trophy, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useSignDrillStats } from '@/hooks/useSignDrillStats';
+import { HelpView } from '@/components/screens/HelpView';
 import { Page } from '@/components/common/DeviceWrapper';
 import { Badge, BigStat, Card, IconTile, ListGroup, ProgressBar, Row, SectionHeader, StatStrip } from '@/components/ui/Surface';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -39,7 +40,7 @@ function Switch({ on }: { on: boolean }) {
 }
 
 export function ProfileScreen() {
-  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium, setActiveTab } = useApp();
+  const { dashboard, isDarkMode, toggleDarkMode, startSignDrill, startPractice, showToast, session, logout, changeLanguage, explainerAccess, openPremium, setActiveTab, helpOpen, openHelp, closeHelp } = useApp();
   const { user, isTelegram, haptic } = useTelegram();
   const snow = useSnow();
   const { t, lang } = useT();
@@ -47,6 +48,8 @@ export function ProfileScreen() {
   const signs = useSignDrillStats();
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || t('profile.defaultName');
   const score = dashboard?.readinessScore ?? 0;
+
+  if (helpOpen) return <HelpView onBack={closeHelp} />;
 
   return (
     <Page width="max-w-2xl">
@@ -209,6 +212,20 @@ export function ProfileScreen() {
               setActiveTab('home');
               setTour('replay');
             }}
+          />
+        </ListGroup>
+      </section>
+
+      {/* Help */}
+      <section>
+        <SectionHeader title={t('help.title')} />
+        <ListGroup>
+          <Row
+            leading={<IconTile icon={CircleQuestionMark} color="#2563EB" />}
+            title={t('help.row')}
+            subtitle={t('help.rowText')}
+            chevron
+            onClick={openHelp}
           />
         </ListGroup>
       </section>

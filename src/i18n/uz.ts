@@ -458,6 +458,72 @@ export const uz = {
   'saved.start': '{n} ta savolni ishlash',
   'saved.empty': "Hali saqlangan savol yo'q. Testda savol yonidagi xatcho'pni bosing.",
 
+  // --- Help ---
+  'help.title': 'Yordam',
+  'help.subtitle': 'Savolingizga tayyor javob',
+  'help.row': 'Savol-javob',
+  'help.rowText': 'Tayyor javoblar va biz bilan aloqa',
+  'help.write': 'Bizga yozish',
+  'help.writeHint': "Javob topilmadimi? Yozing, javob Telegram'ga keladi.",
+  'help.pay': "To'lov",
+  'help.results': 'Natijalar',
+  'help.study': "O'rganish",
+  'help.exam': 'Imtihon',
+  'help.account': 'Kirish va hisob',
+  'help.buy.q': 'Premium qanday olinadi?',
+  'help.buy.a':
+    "1. Profildagi «Avtofast Premium»ni oching va muddatni tanlang.\n2. «Telegram orqali to'lash»ni bosing: bot karta raqamini beradi.\n3. Pulni o'tkazing va chek rasmini o'sha chatga yuboring.\n\nChek tekshirilgach Premium ochiladi va botdan xabar keladi.",
+  'help.waiting.q': "To'ladim, lekin Premium ochilmadi",
+  'help.waiting.a':
+    "Premium chek tekshirilgandan keyin ochiladi. Avval chek rasmini botga yuborganingizni tekshiring.\n\nBotdan «tasdiqlandi» degan xabar kelgan bo'lsa, ilovani yopib qayta oching. Premium to'lov qilingan Telegram hisobiga ochiladi, boshqa hisobdan kirmaganingizga qarang.\n\nBaribir ochilmasa, bizga yozing.",
+  'help.premium.q': 'Premium nima beradi?',
+  'help.premium.a':
+    "Savollarning oddiy tildagi audio izohlari va vaziyatni ko'rsatadigan qisqa videolari cheklovsiz ochiladi.\n\nIzoh hali hamma savolda yo'q. Bor joyda savolda quloqchin yoki ▶ belgisi ko'rinadi.",
+  'help.free.q': 'Bepul nimalar bor?',
+  'help.free.a':
+    "Mavzu testlari, Xatolarim, Sinov imtihon va rasmiy izohlar doim bepul.\n\nAudio va video izohlar birinchi 10 ta savolda bepul, keyin har kuni bitta savolda.",
+  'help.ends.q': "Premium muddati tugasa nima bo'ladi?",
+  'help.ends.a':
+    "Natijalaringiz saqlanib qoladi, testlar ochiq turadi. Faqat audio va video izohlar yana bepul tartibga qaytadi.\n\nPul o'zi yechilmaydi. Muddat tugamasdan yana olsangiz, yangi kunlar qolganiga qo'shiladi.",
+  'help.saved.q': 'Natijalarim saqlanadimi?',
+  'help.saved.a':
+    "Ha. Telegram orqali kirgan bo'lsangiz, natijalar hisobingizda saqlanadi va Telegram'da ham, brauzerda ham bir xil ko'rinadi.\n\nMehmon natijalari esa faqat o'sha brauzerda qoladi.",
+  'help.readiness.q': 'Tayyorlik foizi qanday hisoblanadi?',
+  'help.readiness.a':
+    "Foiz uch narsadan yig'iladi:\n• to'g'ri javoblaringiz ulushi: 60% gacha\n• ishlangan savollar soni (500 tagacha): 20% gacha\n• topshirilgan sinov imtihonlari (3 tagacha): 20% gacha",
+  'help.strong.q': "Statistikadagi «Mustahkam» nima?",
+  'help.strong.a':
+    "Oxirgi ikki safar ham to'g'ri topgan savollaringiz. Bir marta to'g'ri topilgani hali «Mustahkam» emas: uni yana bir marta ishlang.",
+  'help.phone.q': 'Telefonimni almashtirsam-chi?',
+  'help.phone.a': "Yangi telefonda o'sha Telegram hisobingiz bilan kiring: natijalar va Premium joyida bo'ladi.",
+  'help.start.q': 'Nimadan boshlayman?',
+  'help.start.a':
+    "Avval 16 ta savollik diagnostikadan o'ting, u taxminan 8 daqiqa oladi. Keyin har kuni asosiy sahifadagi «Bugungi dars»ni ishlang: u zaif mavzularingizdan tuziladi.",
+  'help.mistakes.q': 'Xato qilgan savolim qachon qaytadi?',
+  'help.mistakes.a':
+    "Ertasi kuni «Xatolarim»da chiqadi. To'g'ri topsangiz 3 kundan keyin, yana topsangiz 7 kundan, keyin 14 kundan so'ng qaytadi. Yana xato qilsangiz, ertaga qaytadan boshlanadi.",
+  'help.halfway.q': "Testni yarmida qoldirsam nima bo'ladi?",
+  'help.halfway.a':
+    "Test o'sha savolda kutib turadi: pastdagi qatordan davom ettirasiz, kunlik darsni esa asosiy sahifadan. Qatordagi × bosilsa, test yakunlanadi.\n\nSinov imtihon bundan mustasno: chiqib ketsangiz, urinish natijasiz qoladi.",
+  'help.bookmark.q': "Savolni saqlab qo'ysa bo'ladimi?",
+  'help.bookmark.a': "Ha. Savol yonidagi xatcho'pni bosing. Savol asosiy sahifadagi «Saqlanganlar»da turadi, xatcho'pni yana bossangiz olib tashlanadi.",
+  'help.wrong.q': 'Savolda xato topdim. Nima qilay?',
+  'help.wrong.a': "Savolning skrinshotini oling va «Bizga yozish» orqali yuboring. Tekshirib, xato bo'lsa tuzatamiz.",
+  'help.official.q': "Rasmiy nazariy imtihon qanday o'tadi?",
+  'help.official.a': "20 ta savol va 25 daqiqa beriladi. O'tish uchun kamida 18 ta to'g'ri javob kerak.",
+  'help.mock.q': 'Sinov imtihon haqiqiysiga o\'xshaydimi?',
+  'help.mock.a': "Ha, savollar soni, vaqt va o'tish chegarasi bir xil: 20 ta savol, 25 daqiqa, kamida 18 ta to'g'ri javob. Uchinchi xatoda imtihon to'xtaydi.",
+  'help.ready.q': "Imtihonga tayyorligimni qanday bilaman?",
+  'help.ready.a': "Tayyorlik foizingiz 90% dan oshsa va 3 ta sinov imtihonidan o'tsangiz, tayyorsiz.",
+  'help.browser.q': 'Kompyuterda ishlaydimi?',
+  'help.browser.a': "Ha. Brauzerda app.avtofast.uz ni oching va «Telegram orqali kirish»ni bosing. Natijalaringiz telefondagi bilan bir xil bo'ladi.",
+  'help.guest.q': "Mehmon bo'lib kirgandim. Natijalarim ko'chadimi?",
+  'help.guest.a': "Yo'q, mehmon natijalari hisobga ko'chmaydi. Shuning uchun boshidanoq Telegram orqali kirgan yaxshi.",
+  'help.language.q': "Ilova tilini qanday o'zgartiraman?",
+  'help.language.a': "Profil → Sozlamalar → Til. O'zbekcha (lotin va kirill) va ruscha bor. Savollar va bot eslatmalari ham shu tilda keladi.",
+  'help.reminder.q': "Bot eslatmasini qanday o'zgartiraman yoki o'chiraman?",
+  'help.reminder.a': "@avtofast_bot'ga /eslatma deb yozing: vaqtni tanlaysiz yoki eslatmani o'chirasiz.",
+
   // --- Numbers ---
   'numbers.title': 'Raqamlar',
   'numbers.subtitle': 'Bir raqam va unga tegishli hamma holat',
