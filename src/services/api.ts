@@ -79,6 +79,8 @@ interface BackendQuestion {
   audioLocked?: boolean;
   explainerVideoUrl?: string;
   explainerVideoLocked?: boolean;
+  whyWrong?: Record<string, string>;
+  whyWrongLocked?: boolean;
   source?: { reference?: string };
   prompt: string;
   choices: Array<{ id: string; text: string; position: number }>;
@@ -118,6 +120,8 @@ function toQuestion(item: BackendQuestion): Question {
     audioLocked: item.audioLocked || undefined,
     explainerVideoUrl: item.explainerVideoUrl || undefined,
     explainerVideoLocked: item.explainerVideoLocked || undefined,
+    whyWrong: item.whyWrong,
+    whyWrongLocked: item.whyWrongLocked || undefined,
     text: item.prompt,
     options: [...item.choices]
       .sort((a, b) => a.position - b.position)

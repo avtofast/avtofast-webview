@@ -11,6 +11,7 @@ import { QuestionMediaViewer } from '@/components/ui/QuestionMediaViewer';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { OptionButton, OptionList, OptionState, optionLetter } from '@/components/test/OptionButton';
 import { QuestionNavigator, NavCellState } from '@/components/test/QuestionNavigator';
+import { useExplainerOpening } from '@/hooks/useExplainerOpening';
 import { AnswerFeedback, WhyButton } from '@/components/test/ExplanationCard';
 import { QuestionLayout, QuestionText, QUESTION_BODY_PAD, QUESTION_FOOTER, QUESTION_HEADER_ROW, QUESTION_PAGE_WIDTH } from '@/components/test/QuestionLayout';
 import { QuestionPager, SwipeHint } from '@/components/test/QuestionPager';
@@ -52,6 +53,7 @@ export function MockExamScreen() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
+  const { wrongPick } = useExplainerOpening();
 
   const [rules, setRules] = useState<ExamRules | null>(null);
   const shownAt = useRef(0);
@@ -287,6 +289,7 @@ export function MockExamScreen() {
 
   const isResult = phase === 'result' && result;
   const review = question ? reviewById[question.id] : undefined;
+  const wrongChoice = isResult && review && !review.isCorrect ? wrongPick(question, review.selectedChoiceId, review) : undefined;
   const answeredCount = Object.keys(answers).length;
   const mistakes = Object.values(verdicts).filter((v) => !v.isCorrect).length;
   const allowed = exam ? Math.max(0, total - exam.passCorrectCount) : 0;
@@ -322,7 +325,7 @@ export function MockExamScreen() {
           const byId = new Map(questions.map((q) => [q.id, q]));
           const again = wrong.flatMap((r) => {
             const q = byId.get(r.questionId);
-            return q ? [{ ...q, correctOptionId: r.correctChoiceId, explanation: r.explanation, reference: r.reference }] : [];
+            return q ? [{ ...q, correctOptionId: r.correctChoiceId, explanation: r.explanation, reference: r.reference, whyWrong: r.whyWrong, whyWrongLocked: r.whyWrongLocked }] : [];
           });
           startPractice({ kind: 'retry', questions: again });
         }
@@ -419,6 +422,7 @@ export function MockExamScreen() {
                         correctText={question.options.find((o) => o.id === review.correctChoiceId)?.text}
                         explanation={review.explanation}
                         reference={review.reference}
+                        wrong={wrongChoice}
                         open={explainOpen}
                         onOpenChange={setExplainOpen}
                       />
@@ -469,7 +473,7 @@ export function MockExamScreen() {
                 ) : (
                   <div className="hidden lg:block flex-1" />
                 )}
-                {isResult && review && !review.isCorrect && review.explanation && <WhyButton onClick={() => setExplainOpen(true)} />}
+                {isResult && review && !review.isCorrect && (review.explanation || wrongChoice) && <WhyButton onClick={() => setExplainOpen(true)} />}
                 {error === 'submit' ? (
                   <Button className="flex-1 min-w-0 md:flex-none md:w-80" icon={<RotateCcw className="w-4 h-4" />} onClick={submit}>
                     {t('common.retry')}

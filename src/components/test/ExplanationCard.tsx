@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { BookOpenText, ChevronDown, CircleCheck, CircleX } from 'lucide-react';
+import { BookOpenText, ChevronDown, CircleCheck, CircleX, LoaderCircle, Lock } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { AudioExplanation, LockedAudio, type SpokenPlayer } from '@/components/test/AudioExplanation';
@@ -16,6 +16,18 @@ export interface SpokenExplanation {
   note?: string;
 }
 
+// Why the picked option is wrong.
+export interface WrongPick {
+  letter: string;
+  // Absent until the learner opens it.
+  text?: string;
+  onOpen: () => void;
+  busy: boolean;
+  locked: boolean;
+  // What is left of the free questions, before this one is opened.
+  note?: string;
+}
+
 interface AnswerFeedbackProps {
   isCorrect: boolean;
   correctLetter?: string;
@@ -24,6 +36,7 @@ interface AnswerFeedbackProps {
   reference?: string;
   // The same explanation in plain spoken words, where one is recorded.
   audio?: SpokenExplanation;
+  wrong?: WrongPick;
   // Whether the official explanation is showing. Owned by the screen so a new
   // question can close it and the keyboard can toggle it.
   open: boolean;
@@ -47,6 +60,7 @@ export function AnswerFeedback({
   explanation,
   reference,
   audio,
+  wrong,
   open,
   onOpenChange,
   onEnd,
@@ -74,7 +88,8 @@ export function AnswerFeedback({
     );
   }
 
-  const hasExplanation = Boolean(explanation);
+  const hasExplanation = Boolean(explanation || wrong);
+  const body = <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation} reference={reference} audio={audio} wrong={wrong} />;
 
   return (
     <>
@@ -114,30 +129,27 @@ export function AnswerFeedback({
         </div>
 
         {/* Wide screens: inline, under the options. */}
-        {hasExplanation && open && (
-          <div className="animate-rise-in">
-            <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audio={audio} />
-          </div>
-        )}
+        {hasExplanation && open && <div className="animate-rise-in">{body}</div>}
       </div>
 
       {/* Phones and Telegram: a sheet over the question. */}
       <BottomSheet
         isOpen={hasExplanation && open}
         onClose={() => onOpenChange(false)}
-        title={correctLetter ? t('feedback.sheetTitleLetter', { letter: correctLetter }) : t('feedback.sheetTitle')}
+        title={wrong ? t('feedback.sheetTitleWrong', { letter: wrong.letter }) : correctLetter ? t('feedback.sheetTitleLetter', { letter: correctLetter }) : t('feedback.sheetTitle')}
         dialogOnWide={false}
         z="z-[70]"
         className="md:hidden"
         footer={
-          <div className="flex gap-3">
-            <Button variant="secondary" className={onEnd ? '' : 'flex-1'} onClick={() => onOpenChange(false)}>
+          // Two buttons that do not fit side by side go one under the other.
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" className="flex-1 min-w-fit" onClick={() => onOpenChange(false)}>
               {t('feedback.backToQuestion')}
             </Button>
             {onEnd && (
               <Button
                 block
-                className="flex-1 min-w-0"
+                className="flex-1 min-w-fit"
                 onClick={() => {
                   onOpenChange(false);
                   onEnd();
@@ -149,7 +161,7 @@ export function AnswerFeedback({
           </div>
         }
       >
-        <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation!} reference={reference} audio={audio} />
+        {body}
       </BottomSheet>
     </>
   );
@@ -181,16 +193,19 @@ export function ExplanationBody({
   explanation,
   reference,
   audio,
+  wrong,
 }: {
   correctLetter?: string;
   correctText?: string;
-  explanation: string;
+  explanation?: string;
   reference?: string;
   audio?: SpokenExplanation;
+  wrong?: WrongPick;
 }) {
   const { t } = useT();
   return (
     <div className="flex flex-col gap-3">
+      {wrong && <WrongPickCard {...wrong} />}
       {correctText && (
         <div className="flex gap-3 p-3.5 rounded-btn bg-success-tint">
           <span className="w-7 h-7 rounded-lg bg-success text-white text-[13px] font-semibold flex items-center justify-center shrink-0">{correctLetter}</span>
@@ -205,16 +220,50 @@ export function ExplanationBody({
           {audio.note && <p className="px-1 type-caption text-muted">{audio.note}</p>}
         </div>
       ) : null}
-      <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">
-        <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
-          <BookOpenText className="w-3.5 h-3.5" />
-          <span>
-            {t('feedback.official')}
-            {reference ? ` · ${reference}` : ''}
-          </span>
+      {explanation && (
+        <div className="p-4 sm:p-5 rounded-card bg-surface shadow-card">
+          <div className="flex items-center gap-1.5 type-label text-brand-text mb-2.5">
+            <BookOpenText className="w-3.5 h-3.5" />
+            <span>
+              {t('feedback.official')}
+              {reference ? ` · ${reference}` : ''}
+            </span>
+          </div>
+          <p className="type-body text-body whitespace-pre-line selectable">{explanation}</p>
         </div>
-        <p className="type-body text-body whitespace-pre-line selectable">{explanation}</p>
+      )}
+    </div>
+  );
+}
+
+// Why the learner's own pick is wrong, over the right answer and the official
+// text. Opening one counts against the free questions, so it waits for a tap.
+function WrongPickCard({ letter, text, onOpen, busy, locked, note }: WrongPick) {
+  const { t } = useT();
+  return (
+    <div className="p-3.5 rounded-btn bg-danger-tint">
+      <div className="flex gap-3">
+        <span className="w-7 h-7 rounded-lg bg-danger text-white text-[13px] font-semibold flex items-center justify-center shrink-0">{letter}</span>
+        <div className="flex-1 min-w-0">
+          <div className="type-caption font-semibold text-danger-text pt-1">{t('feedback.yourAnswer')}</div>
+          <div aria-live="polite">{text && <p className="mt-1 text-[15px] text-ink leading-normal selectable animate-fade-in">{text}</p>}</div>
+        </div>
       </div>
+      {!text && (
+        <>
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-busy={busy || undefined}
+            className="mt-3 w-full min-h-11 px-3 py-2 rounded-btn bg-surface shadow-card flex items-center justify-center gap-2 text-[15px] font-semibold text-ink cursor-pointer pressable focus-ring"
+          >
+            {locked ? <Lock className="w-4 h-4 shrink-0" /> : busy ? <LoaderCircle className="w-4 h-4 shrink-0 animate-spin" /> : null}
+            {t('feedback.whyWrong')}
+            {locked && <span className="type-caption font-semibold text-brand-text">Premium</span>}
+          </button>
+          {note && <p className="mt-2 type-caption text-body text-center">{note}</p>}
+        </>
+      )}
     </div>
   );
 }

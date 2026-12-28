@@ -28,6 +28,10 @@ export interface Question {
   // The filmed explanation, with a voice.
   explainerVideoUrl?: string;
   explainerVideoLocked?: boolean;
+  // Why each wrong option is wrong, by its id. Opened together with the audio
+  // and video; until then only whyWrongLocked is set.
+  whyWrong?: Record<string, string>;
+  whyWrongLocked?: boolean;
   text: string;
   options: QuestionOption[];
   correctOptionId?: string;
@@ -275,6 +279,9 @@ export interface MockExamReviewItem {
   isCorrect: boolean;
   explanation: string;
   reference: string;
+  // As in Question.
+  whyWrong?: Record<string, string>;
+  whyWrongLocked?: boolean;
 }
 
 export interface MockExamResult {
@@ -407,10 +414,11 @@ export interface ExplainerAccess {
   premiumUntil?: string;
 }
 
-// The addresses of one question's explanations, as the server gives them.
+// One question's explanations, as the server gives them out.
 export interface OpenedExplainer {
   audioUrl?: string;
   videoUrl?: string;
+  whyWrong?: Record<string, string>;
 }
 
 // What is on sale. Without payUrl nothing is yet; with it, the bot sells the

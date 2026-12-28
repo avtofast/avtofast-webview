@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTelegram } from '@/context/TelegramContext';
 import { useT } from '@/i18n';
 import { explainerFor } from '@/lib/explainers';
+import { useExplainerOpening } from '@/hooks/useExplainerOpening';
 import { ME_COLOR, RIVAL_COLOR } from '@/lib/battle';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -182,7 +183,9 @@ function Review({ items, index, total, onGo }: { items: BattleReviewItem[] | nul
   const item = index === null ? undefined : items?.[index];
   const question = item?.question;
   const right = question?.options.findIndex((o) => o.id === question.correctOptionId) ?? -1;
-  const videoUrl = explainerFor(question)?.videoUrl;
+  const { openedFor, wrongPick } = useExplainerOpening();
+  const wrong = question && item.choice !== question.correctOptionId ? wrongPick(question, item.choice) : undefined;
+  const videoUrl = explainerFor(question, openedFor(question))?.videoUrl;
   const filmOpen = Boolean(question && film === question.id);
   const go = (i: number) => {
     haptic('selection');
@@ -232,8 +235,8 @@ function Review({ items, index, total, onGo }: { items: BattleReviewItem[] | nul
             ))}
           </OptionList>
           {!item!.choice && <p className="type-caption text-muted">{t('battle.timeout')}</p>}
-          {question.explanation && (
-            <ExplanationBody correctLetter={right >= 0 ? optionLetter(right) : undefined} explanation={question.explanation} reference={question.reference} />
+          {(question.explanation || wrong) && (
+            <ExplanationBody correctLetter={right >= 0 ? optionLetter(right) : undefined} explanation={question.explanation} reference={question.reference} wrong={wrong} />
           )}
         </div>
       )}

@@ -26,3 +26,16 @@ export function explainerFor(question: Question | undefined, opened?: OpenedExpl
   const hasAudio = Boolean(audioUrl || question.audioLocked);
   return hasVideo || hasAudio ? { hasVideo, hasAudio, open: Boolean(videoUrl || audioUrl), videoUrl, audioUrl } : undefined;
 }
+
+// Why the picked option is wrong: undefined when there is no such text, and
+// without `text` when there is one still to be opened.
+export function whyWrongFor(
+  source: Pick<Question, 'whyWrong' | 'whyWrongLocked'> | undefined,
+  pickedId: string | undefined,
+  opened?: OpenedExplainer,
+): { text?: string } | undefined {
+  if (!source || !pickedId) return undefined;
+  const texts = opened?.whyWrong ?? source.whyWrong;
+  if (texts) return texts[pickedId] ? { text: texts[pickedId] } : undefined;
+  return source.whyWrongLocked && !opened ? {} : undefined;
+}

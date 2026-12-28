@@ -125,6 +125,10 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
 - **Nothing moves after an answer** (phones): the options carry the verdict, "Why?" appears
   in the bottom bar and opens the official explanation as a sheet. From `md` the verdict and
   explanation are inline.
+- **Why the pick is wrong** (`WrongPickCard`, on questions that have the texts): a red card
+  over the right answer and the official explanation, in practice, the exam's result and
+  Bellashuv's. It counts as one opening with the question's audio and video, so it
+  waits for a tap; the official explanation is always there without one.
 - **Questions turn sideways** (`QuestionPager`): a swipe goes to the neighbour, and there is
   no "skip" button. The numbers in the header (and the arrows from `md`) do the same with a
   tap. There is no "Next" button either: a right answer moves on by itself, a wrong one
