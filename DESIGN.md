@@ -142,8 +142,8 @@ Every number uses `tnum` (tabular figures) so counters don't jitter.
   server counts; audio and video of a question are one, and it stays open); a short toast
   says how many are left. With none left: a small lock, and a tap opens `PremiumSheet`. The question bank's own clips are
   never shown: they carry another product's watermark. Nothing speaks before a tap, and only
-  one voice at a time (`useSpokenAudio`, shared with the row in "Nega?"). The official text
-  in "Nega?" is never locked.
+  one voice at a time (`useSpokenAudio`). "Nega?" is only for reading: the headphones in the
+  bar are already there, so the sheet does not repeat them, and its official text is never locked.
 - **Subscription sheet** (`PremiumSheet`): what it gives, the plans from `GET /plans`, what
   stays free. It opens only from a tap on something locked, and closing it returns to the
   same question.

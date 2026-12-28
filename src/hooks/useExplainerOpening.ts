@@ -94,7 +94,5 @@ export function useExplainerOpening() {
     wrongPick,
     // Nothing free is left, for a question that is not open yet.
     locked,
-    // What is left of the free questions.
-    free,
   };
 }

@@ -177,7 +177,7 @@ export function PracticeScreen() {
   const answer = question ? answers[question.id] : undefined;
   const isSaved = Boolean(question && saved?.some((q) => q.id === questionKey(question)));
   // Open before the answer too: hearing the rule first is a way to learn it.
-  const { open: openFor, opening, isBusy: isOpening, openedFor, wrongPick, locked: noneLeft, free } = useExplainerOpening();
+  const { open: openFor, opening, isBusy: isOpening, openedFor, wrongPick, locked: noneLeft } = useExplainerOpening();
   const explainer = explainerFor(question, openedFor(question));
   const locked = !explainer?.open && noneLeft;
   const { player, element: audioElement } = useSpokenAudio(finished ? undefined : explainer?.audioUrl, () => showToast(t('explainer.failed')));
@@ -229,7 +229,6 @@ export function PracticeScreen() {
     setExplainOpen(false);
     openExplainer(!explainerOpen);
   };
-  const freeNote = explainer?.open || !free ? undefined : free.daily ? t('explainer.freeDaily') : t('explainer.freeLeft', { n: free.freeLeft });
   const wrong = answer && !answer.isCorrect ? wrongPick(question, answer.choiceId) : undefined;
 
   const markCompleted = useCallback(() => {
@@ -629,16 +628,6 @@ export function PracticeScreen() {
                     correctText={question.options.find((o) => o.id === answer.correctChoiceId)?.text}
                     explanation={answer.explanation}
                     reference={answer.reference}
-                    audio={
-                      explainer?.hasAudio
-                        ? {
-                            player,
-                            onToggle: onAudio,
-                            locked,
-                            note: freeNote,
-                          }
-                        : undefined
-                    }
                     wrong={wrong}
                     open={explainOpen}
                     onOpenChange={openWhy}

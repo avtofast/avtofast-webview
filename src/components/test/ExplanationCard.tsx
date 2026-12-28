@@ -34,8 +34,6 @@ interface AnswerFeedbackProps {
   correctText?: string;
   explanation?: string;
   reference?: string;
-  // The same explanation in plain spoken words, where one is recorded.
-  audio?: SpokenExplanation;
   wrong?: WrongPick;
   // Whether the official explanation is showing. Owned by the screen so a new
   // question can close it and the keyboard can toggle it.
@@ -59,7 +57,6 @@ export function AnswerFeedback({
   correctText,
   explanation,
   reference,
-  audio,
   wrong,
   open,
   onOpenChange,
@@ -89,7 +86,7 @@ export function AnswerFeedback({
   }
 
   const hasExplanation = Boolean(explanation || wrong);
-  const body = <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation} reference={reference} audio={audio} wrong={wrong} />;
+  const body = <ExplanationBody correctLetter={correctLetter} correctText={correctText} explanation={explanation} reference={reference} wrong={wrong} />;
 
   return (
     <>
@@ -199,6 +196,8 @@ export function ExplanationBody({
   correctText?: string;
   explanation?: string;
   reference?: string;
+  // The same explanation in plain spoken words, for a page that has no audio
+  // button of its own.
   audio?: SpokenExplanation;
   wrong?: WrongPick;
 }) {
