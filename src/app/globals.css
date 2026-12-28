@@ -558,3 +558,54 @@ body {
     animation: none;
   }
 }
+
+/* "Bellashuv" (components/battle): a dark blue arena in both themes. The
+   shared parts take their colours from the tokens, so only these change. */
+.arena {
+  --canvas: #0d1734;
+  --surface: rgba(255, 255, 255, 0.075);
+  --surface-2: rgba(255, 255, 255, 0.13);
+  --surface-3: rgba(255, 255, 255, 0.2);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --ink: #f8fafc;
+  --body: #d5def0;
+  --muted: #a5b4d4;
+  --faint: #7d8db3;
+  --brand-text: #93c5fd;
+  --brand-tint: rgba(59, 130, 246, 0.24);
+  --success-tint: rgba(34, 197, 94, 0.2);
+  --success-line: rgba(74, 222, 128, 0.6);
+  --danger-tint: rgba(248, 113, 113, 0.2);
+  --danger-line: rgba(248, 113, 113, 0.6);
+  --sh-1: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --sh-2: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+  color-scheme: dark;
+}
+.arena-floor {
+  background: radial-gradient(120% 60% at 50% 0, #1d3fa8 0, #0d1d52 45%, #080e24 100%) #080e24;
+}
+.arena-sweep {
+  background: conic-gradient(from 0deg, rgba(59, 130, 246, 0) 0deg, rgba(59, 130, 246, 0) 290deg, rgba(59, 130, 246, 0.65) 360deg);
+  animation: snow-turn 2.4s linear infinite;
+}
+.arena-count {
+  animation: arena-count 1s var(--ease-out-soft) both;
+}
+@keyframes arena-count {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-sweep,
+  .arena-count {
+    animation: none;
+  }
+}

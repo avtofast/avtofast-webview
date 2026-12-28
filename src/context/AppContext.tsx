@@ -6,6 +6,7 @@ import { api, type SessionKind } from '@/services/api';
 import { useTelegram } from './TelegramContext';
 import { useT, type Lang } from '@/i18n';
 import { resumeRequest } from '@/lib/practice';
+import { BATTLE_PREFIX } from '@/lib/battle';
 import { DAILY, flushPendingGoal, keepDaily, takeDeviceDaily, type DailyId } from '@/lib/goal';
 
 interface AppContextType {
@@ -74,6 +75,11 @@ interface AppContextType {
   twinsResume?: string;
   startTwins: () => void;
   closeTwins: (left?: LeftTest) => void;
+  // "Bellashuv" runs full-screen: null when closed, a friend's battle to join
+  // when opened by its link, else ''.
+  battleOpen: string | null;
+  openBattle: () => void;
+  closeBattle: () => void;
   // The saved questions, over home.
   savedOpen: boolean;
   // The numbers of the Rules open from home as well.
@@ -142,6 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [twinsOpen, setTwinsOpen] = useState(false);
   const [twinsResume, setTwinsResume] = useState<string>();
+  const [battleOpen, setBattleOpen] = useState<string | null>(null);
   const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
   const [numbersOpen, setNumbersOpen] = useState(false);
@@ -485,6 +492,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTwinsOpen(true);
   }, [haptic]);
 
+  const openBattle = useCallback(() => {
+    haptic('medium');
+    setBattleOpen('');
+  }, [haptic]);
+
+  const closeBattle = useCallback(() => {
+    setBattleOpen(null);
+    refresh();
+  }, [refresh]);
+
   const closeTwins = useCallback((left?: LeftTest) => {
     setTwinsOpen(false);
     noteLeft(left, 'test');
@@ -556,6 +573,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (entry === 'diagnostic') setDiagnosticOpen(true);
     else if (entry === 'lesson') setPracticeRequest({ kind: 'lesson' });
+    else if (entry === 'battle') setBattleOpen('');
+    else if (entry?.startsWith(BATTLE_PREFIX)) setBattleOpen(entry);
   }, []);
 
   return (
@@ -612,6 +631,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         closeSaved,
         startTwins,
         closeTwins,
+        battleOpen,
+        openBattle,
+        closeBattle,
         needsLogin,
         session,
         completeLogin,

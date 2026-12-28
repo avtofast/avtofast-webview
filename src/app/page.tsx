@@ -16,13 +16,14 @@ import { ProfileScreen } from '@/components/screens/ProfileScreen';
 import { PracticeScreen } from '@/components/screens/PracticeScreen';
 import { SignDrillScreen } from '@/components/screens/SignDrillScreen';
 import { TwinsScreen } from '@/components/screens/TwinsScreen';
+import { BattleScreen } from '@/components/screens/BattleScreen';
 import { DiagnosticScreen } from '@/components/screens/DiagnosticScreen';
 import { PremiumSheet } from '@/components/premium/PremiumSheet';
 import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
 import { Snowfall } from '@/components/winter/Snowfall';
 
 export default function Page() {
-  const { activeTab, practiceRequest, signDrill, twinsOpen, diagnosticOpen, needsLogin } = useApp();
+  const { activeTab, practiceRequest, signDrill, twinsOpen, diagnosticOpen, battleOpen, needsLogin } = useApp();
 
   // A browser visitor without a session goes through onboarding first:
   // language, goal, then Telegram sign-in (or a look around as a guest).
@@ -40,7 +41,7 @@ export default function Page() {
       <Toast />
 
       {/* Never over a question: not in practice, drills or the exam tab. */}
-      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && activeTab !== 'exam' && <Snowfall />}
+      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && battleOpen === null && activeTab !== 'exam' && <Snowfall />}
 
       <Header />
 
@@ -63,7 +64,9 @@ export default function Page() {
 
       {diagnosticOpen && !practiceRequest && <DiagnosticScreen />}
 
-      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && (
+      {battleOpen !== null && !practiceRequest && !diagnosticOpen && <BattleScreen />}
+
+      {!practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && battleOpen === null && (
         <>
           <ResumeBar />
           <BottomNavigation />

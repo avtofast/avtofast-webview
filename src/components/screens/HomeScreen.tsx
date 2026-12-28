@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useSyncExternalStore } from 'react';
-import { Bookmark, Bot, Clock, Copy, FileCheck, Gauge, Layers, ListChecks, Play, Signpost, Sparkles, Target, Ticket } from 'lucide-react';
+import { Bookmark, Bot, Clock, Copy, FileCheck, Gauge, Layers, ListChecks, Play, Signpost, Sparkles, Swords, Target, Ticket } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { DAILY, studyMinutes } from '@/lib/goal';
 import { lessonParts } from '@/lib/lesson';
@@ -188,6 +188,7 @@ export function HomeScreen() {
     startPractice,
     startSignDrill,
     startTwins,
+    openBattle,
     openDiagnostic,
     setDailyTime,
     learning,
@@ -381,6 +382,14 @@ export function HomeScreen() {
               subtitle={numberCount ? t('home.qa.numbers', { n: numberCount }) : NBSP}
               chevron
               onClick={openNumbers}
+              className="!px-2.5 !py-2.5 rounded-card"
+            />
+            <Row
+              leading={<IconTile icon={Swords} color="#1D3FA8" size={44} />}
+              title={t('battle.title')}
+              subtitle={t('home.qa.battle')}
+              chevron
+              onClick={openBattle}
               className="!px-2.5 !py-2.5 rounded-card"
             />
           </div>

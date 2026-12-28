@@ -24,7 +24,7 @@ const WORDS = 380; // the widest they get
 // A new learner's first minute: the language and the exam date, then a walk
 // around home itself. Waits until nothing else is open over home.
 export function HomeTour({ ready }: { ready: boolean }) {
-  const { dashboard, learning, practiceRequest, signDrill, twinsOpen, diagnosticOpen, premiumOpen, refresh } = useApp();
+  const { dashboard, learning, practiceRequest, signDrill, twinsOpen, diagnosticOpen, battleOpen, premiumOpen, refresh } = useApp();
   const { haptic } = useTelegram();
   const { lang, setLanguage, t } = useT();
   const tour = useTour();
@@ -40,7 +40,7 @@ export function HomeTour({ ready }: { ready: boolean }) {
 
   const end = useCallback(() => setTour('done'), []);
 
-  const free = !practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && !premiumOpen;
+  const free = !practiceRequest && !signDrill && !twinsOpen && !diagnosticOpen && battleOpen === null && !premiumOpen;
   if (!ready || !free || (tour !== 'replay' && (tour !== 'due' || !learning))) return null;
 
   // Whoever has given a goal (in the browser's onboarding, or before the

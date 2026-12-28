@@ -29,6 +29,7 @@ import type {
   Unfinished,
 } from '@/types';
 import { apiLocale, type Lang } from '@/i18n/types';
+import type { Battle, BattleHome, BattleKind, BattleOffer, BattlePast, BattleRank, BattleReviewItem } from '@/types/battle';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/v1';
 const PACK_ID = 'uz-theory-2026-09';
@@ -83,6 +84,13 @@ interface BackendQuestion {
   choices: Array<{ id: string; text: string; position: number }>;
   correctChoiceId?: string;
   explanation?: string;
+}
+
+type BackendBattle = Omit<Battle, 'questions' | 'startsAt' | 'openedAt'> & { questions?: BackendQuestion[]; startsInMs: number; openMs: number };
+
+function toBattle({ startsInMs, openMs, questions, ...b }: BackendBattle): Battle {
+  const now = performance.now();
+  return { ...b, questions: questions?.map(toQuestion), startsAt: now + startsInMs, openedAt: now - openMs };
 }
 
 interface TelegramWebAppUser {
@@ -317,7 +325,7 @@ class ApiService {
 
   private async request<T>(
     path: string,
-    init: { method?: string; body?: unknown; idempotent?: boolean } = {},
+    init: { method?: string; body?: unknown; idempotent?: boolean; keepalive?: boolean } = {},
     retried = false,
   ): Promise<T> {
     const token = await this.ensureToken();
@@ -332,6 +340,7 @@ class ApiService {
       method: init.method ?? 'GET',
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      keepalive: init.keepalive,
     });
 
     // An expired or revoked token: sign in again once, then give up. A
@@ -542,6 +551,69 @@ class ApiService {
   async getUnfinished(): Promise<Unfinished> {
     await this.answersSaved();
     return this.request<Unfinished>(`/practice-sessions/unfinished?packId=${PACK_ID}`);
+  }
+
+  // --- "Bellashuv": a live battle with another learner ---
+
+  async getBattles(): Promise<BattleHome> {
+    return this.request<BattleHome>('/battles');
+  }
+
+  async createBattle(kind: BattleKind, replayId?: number): Promise<Battle> {
+    return toBattle(await this.request<BackendBattle>('/battles', { method: 'POST', body: { kind, packId: PACK_ID, locale: this.locale, replayId } }));
+  }
+
+  // Asked again and again while the battle is on the screen: this is also how
+  // the server knows that the learner is there.
+  async getBattle(id: string, questions = false): Promise<Battle> {
+    return toBattle(await this.request<BackendBattle>(`/battles/${id}?locale=${this.locale}${questions ? '&questions=true' : ''}`));
+  }
+
+  async joinBattle(id: string): Promise<Battle> {
+    return toBattle(await this.request<BackendBattle>(`/battles/${id}/join?locale=${this.locale}`, { method: 'POST' }));
+  }
+
+  async rematch(id: string): Promise<Battle> {
+    return toBattle(await this.request<BackendBattle>(`/battles/${id}/rematch?locale=${this.locale}`, { method: 'POST' }));
+  }
+
+  // Writes to the awaited rival through the bot; false if nothing was sent.
+  async callRival(id: string): Promise<boolean> {
+    return (await this.request<{ sent: boolean }>(`/battles/${id}/call`, { method: 'POST' })).sent;
+  }
+
+  // An empty choice is time run out. Safe to send again.
+  async answerBattle(id: string, index: number, choiceId: string): Promise<{ mark: string; correctChoiceId: string; battle: Battle }> {
+    const res = await this.request<{ mark: string; correctChoiceId: string; battle: BackendBattle }>(`/battles/${id}/answers`, {
+      method: 'POST',
+      body: { index, choiceId, locale: this.locale },
+    });
+    return { ...res, battle: toBattle(res.battle) };
+  }
+
+  // Without giveUp only a search or a call is withdrawn: a battle that has
+  // begun in the meantime goes on.
+  async leaveBattle(id: string, giveUp = false): Promise<Battle> {
+    return toBattle(
+      await this.request<BackendBattle>(`/battles/${id}/leave?locale=${this.locale}${giveUp ? '&giveUp=true' : ''}`, { method: 'POST', keepalive: true }),
+    );
+  }
+
+  async getBattleReview(id: string): Promise<BattleReviewItem[]> {
+    const res = await this.request<{ items: Array<{ question: BackendQuestion; choice: string }> }>(`/battles/${id}/review?locale=${this.locale}`);
+    return res.items.map((i) => ({ question: toQuestion(i.question), choice: i.choice }));
+  }
+
+  async getBattleOffer(): Promise<BattleOffer | null> {
+    return (await this.request<{ offer: BattleOffer | null }>(`/battles/offer?packId=${PACK_ID}`)).offer;
+  }
+
+  async getBattleRanking(period: 'week' | 'month'): Promise<{ items: BattleRank[]; me?: BattleRank }> {
+    return this.request(`/battles/ranking?period=${period}`);
+  }
+
+  async getBattleHistory(): Promise<BattlePast[]> {
+    return (await this.request<{ items: BattlePast[] }>('/battles/history')).items;
   }
 
   // The placement test is a practice session in mode "diagnostic": the
